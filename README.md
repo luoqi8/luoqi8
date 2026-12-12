@@ -3,6 +3,8 @@
 > `#嘉立创EDA AI生态热身赛` · AI Agent 赛道
 >
 > 一句话：**EDA 自带的 DRC 保证电气正确，它保证不了能造出来。** 本工具把板厂的工艺边界编码成规则，与 DRC 并联运行，用同一份报告回答"这块板下不下得了单"。
+>
+> 一条命令 `python run.py --project xxx.eprj3 --out out/ --open`，出去的是一张**能点开、能看见问题在哪**的单文件报告。
 
 ---
 
@@ -76,26 +78,65 @@
 2. **覆盖对照靠类别映射**：`drc.py` 把 DRC 的规则名 + 对象类型翻译成同一个 `category`，`merge.py` 再按类别判断"这条 DRC 也报了"，重复项降级为 INFO 并标注，不重复计 FAIL。**盲区数量是算出来的，不是写出来的。**
 3. **工艺阈值全部外置**：`dfmkit/profiles/*.json`，代码里没有任何工艺数值。换厂商、换层数只换档案，缺字段直接拒绝运行（不兜底，避免默认值悄悄造成误判）。
 
+### 引擎之外：编排层与呈现层
+
+上面那张图只是**引擎**。`dfmkit` 本身不产出可视化，也不负责去 EDA 取数。要让它是"一个系统"还差两层：
+
+| 层 | 文件 | 做什么 |
+|---|---|---|
+| 编排 | `run.py` | 一条命令串起「导出 → 检查 → 出报告」，定数据来源（工程 / 目录 / 自带案例），给一句结论 |
+| 呈现 | `dfmkit/render.py` | 把 `Finding` 落到板子俯视图上，产出**单文件 HTML**：不需要服务、不引 CDN，双击就开 |
+
+呈现层的两个设计取舍：
+
+- **只画四类图元**（板框/走线/焊盘/过孔），不做 PCB 查看器。画多了会被当成看图工具，而它要回答的是"问题在哪"。
+- **INFO 不画标记**。INFO 是达标项的留档（例如过孔内径合格），画上去反而让合格点看起来像缺陷；只在列表里保留数值。
+
+要在图上放点，`Finding` 必须带结构化坐标，所以 `core.Finding` 有 `at` 字段（单位 mil）。
+`tests/run_cases.py` 会断言"每个 fail/warn 条目都有坐标"——加新规则时忘了给坐标，测试直接红。
+
 ---
 
 ## 3. 快速开始
 
 无第三方依赖，Python 3.8+。
 
-```bash
-git clone <repo> && cd dfm-agent
+### 一条命令出报告（推荐）
 
+```bash
+# 从 EDA 工程开始：导出 → 检查 → 出报告，一条命令
+python run.py --project "/path/to/你的板.eprj3" --out out/ --open
+
+# 从仓库自带案例开始（不用装 EDA）
+python run.py --case case3 --out out/case3 --open
+```
+
+`--open` 会弹出 `out/case3/report.html`：**单文件报告，板子俯视图 + 违规定位**。
+左上角是板框/走线/焊盘/过孔，右侧是条目列表；点条目在图上高亮对应位置，点图上的红点跳回条目；
+顶部可按 FAIL / WARN / DFM / DRC / DRC 盲区筛选。
+
+同时会写出 `report.md` / `report.json` / `report.txt` 三种格式，控制台最后给一句结论：
+
+```
+合计：FAIL 7 / WARN 1   （DRC 来源 3 条，DFM 来源 12 条）
+覆盖对照：DFM 检出 8 项，其中 3 项 DRC 亦能检出、5 项为 DRC 盲区
+DRC 盲区明细：过孔焊环、无铜孔周围掏铜、槽孔槽宽、阻焊桥宽度、丝印压焊盘
+
+结论：不可直接下单 — 7 项越界，1 项踩线
+```
+
+### 拆开用
+
+```bash
 # 看内置工艺档案
 python -m dfmkit.cli --list-profiles
 
-# 扫一块板（用仓库自带案例）
+# 只分析、不要 HTML（已有数据时）
 python -m dfmkit.cli \
     --dir cases/case1/geometry \
     --drc cases/case1/drc.json \
     --silk cases/case1/gerber/Gerber_TopSilkscreenLayer.GTO \
-    --project 555-BreathLight \
-    --profile jlc-2l-1oz \
-    --md out.md
+    --project 555-BreathLight --profile jlc-2l-1oz --md out.md
 
 # 三个案例回归测试
 python tests/run_cases.py
@@ -186,10 +227,20 @@ python tools/export.py --project "/path/to/工程.eprj3" --out ./out
 ## 7. 目录
 
 ```
-dfmkit/          核心包（core/geom/dfm/drc/merge/profiles/cli + gparse）
+run.py           一条命令：导出 → 检查 → 出报告（编排层入口）
+dfmkit/          核心包
+  core.py        Finding / Report / 覆盖统计
+  geom.py        几何内核（胶囊体焊盘、单位吸收、跨层过滤）
+  dfm.py         12 条工艺规则
+  drc.py         原生 DRC 适配 + 按规则聚合
+  merge.py       两来源按类别合并、标注覆盖
+  profiles.py    工艺档案加载与校验
+  render.py      单文件 HTML 报告（俯视图 + 定位）
+  gparse.py      RS-274X 子集解析（取丝印）
+  cli.py         命令行入口
   profiles/      工艺档案（阈值外置，含 _source 溯源）
 cases/           三个案例：几何 JSON + DRC JSON + GTO + expected.json
-tests/           回归测试（断言计数、规则级别、覆盖、盲区下限）
+tests/           回归测试（计数、规则级别、覆盖、盲区下限、出图完整性）
 tools/           EDA 侧数据导出（5 个 JS + export.py 驱动）
 docs/evidence.md 覆盖对照的证据链（实测数字、假阳性修复、配置对照）
 docs/video.md    演示视频脚本

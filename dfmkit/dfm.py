@@ -33,21 +33,24 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
 
     # --- 过孔孔径 ---
     if vias:
-        hmin = min(v['hole'] for v in vias)
+        wv = min(vias, key=lambda v: v['hole'])
+        hmin = wv['hole']
         m = _mm(hmin)
         sev = 'fail' if m < C['via_hole_min'] else ('warn' if m < C['via_hole_rec'] else 'info')
         F.append(Finding('via_hole_min', '过孔内径', 'dfm', sev, 'hole',
                          '%d 个过孔全部 Ø%.3f mm，距极限 %+.3f mm' % (len(vias), m, m - C['via_hole_min']),
                          m, C['via_hole_min'], '共 %d 处' % len(vias),
-                         evidence=['孔径 %s mil' % vias[0]['hole']]))
+                         at=[[wv['x'], wv['y']]],
+                         evidence=['孔径 %s mil' % wv['hole']]))
 
-        ring = min((v['d'] - v['hole']) / 2.0 for v in vias)
+        wring = min(vias, key=lambda v: v['d'] - v['hole'])
+        ring = (wring['d'] - wring['hole']) / 2.0
         mr = _mm(ring)
         sev = 'fail' if mr < C['via_annular_min'] else ('warn' if mr < C['via_annular_rec'] else 'info')
         F.append(Finding('via_annular_min', '过孔焊环', 'dfm', sev, 'annular',
                          '焊盘 Ø%s / 孔径 Ø%s mil → 环宽 %.3f mm（建议 ≥%.2f）' % (
-                             vias[0]['d'], vias[0]['hole'], mr, C['via_annular_rec']),
-                         mr, C['via_annular_min']))
+                             wring['d'], wring['hole'], mr, C['via_annular_rec']),
+                         mr, C['via_annular_min'], at=[[wring['x'], wring['y']]]))
 
         worst = (1e9, None, None)
         for a, b in itertools.combinations(vias, 2):
@@ -58,7 +61,8 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         F.append(Finding('via_hole_gap', '过孔孔壁间距', 'dfm',
                          'fail' if mw < C['via_hole_gap'] else 'info', 'hole_gap',
                          '最近一对间距 %.3f mm' % mw, mw, C['via_hole_gap'],
-                         '(%s,%s)-(%s,%s)' % (worst[1]['x'], worst[1]['y'], worst[2]['x'], worst[2]['y'])))
+                         '(%s,%s)-(%s,%s)' % (worst[1]['x'], worst[1]['y'], worst[2]['x'], worst[2]['y']),
+                         at=[[worst[1]['x'], worst[1]['y']], [worst[2]['x'], worst[2]['y']]]))
 
     # --- 插件孔 / 无铜孔 ---
     tht = [p for p in pads if p['hole'] and p.get('metal')]
@@ -69,14 +73,16 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         sev = 'fail' if mr < C['tht_annular_min'] else ('warn' if mr < C['tht_annular_rec'] else 'info')
         F.append(Finding('tht_annular_min', '插件孔焊环', 'dfm', sev, 'annular',
                          '%d 个插件孔，最小环宽 %.3f mm' % (len(tht), mr), mr, C['tht_annular_min'],
-                         '%s.%s' % (wp.get('d', '?'), wp['num'])))
+                         '%s.%s' % (wp.get('d', '?'), wp['num']), at=[[wp['x'], wp['y']]]))
 
     npth = [p for p in pads if p['hole'] and not p.get('metal')]
     if npth:
-        mn = min(_mm(geom.hole_dim(p['hole'])) for p in npth)
+        wn = min(npth, key=lambda p: geom.hole_dim(p['hole']))
+        mn = _mm(geom.hole_dim(wn['hole']))
         F.append(Finding('npth_hole_min', '无铜孔孔径', 'dfm',
                          'fail' if mn < C['npth_hole_min'] else 'info', 'npth',
-                         '%d 个无铜孔，最小 Ø%.2f mm' % (len(npth), mn), mn, C['npth_hole_min']))
+                         '%d 个无铜孔，最小 Ø%.2f mm' % (len(npth), mn), mn, C['npth_hole_min'],
+                         at=[[wn['x'], wn['y']]]))
 
         worst = (1e9, None, None)
         for p in npth:
@@ -95,7 +101,8 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         sev = 'fail' if mv < C['npth_void_min'] else ('warn' if mv < C['npth_void_rec'] else 'info')
         F.append(Finding('npth_void_min', '无铜孔周围掏铜', 'dfm', sev, 'npth',
                          '%s (Ø%.2f) 距最近铜 %.3f mm' % (worst[1]['num'], _mm(geom.hole_dim(worst[1]['hole'])), mv),
-                         mv, C['npth_void_min'], str(worst[1]['num']), evidence=[worst[2]]))
+                         mv, C['npth_void_min'], str(worst[1]['num']), evidence=[worst[2]],
+                         at=[[worst[1]['x'], worst[1]['y']]]))
 
     # --- 槽孔 ---
     slots = [p for p in pads if p['hole'] and p['hole'][0] == 'SLOT']
@@ -111,32 +118,34 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         F.append(Finding('slot_width', '槽孔槽宽', 'dfm', sev, 'slot',
                          '%d 个槽孔，最窄 %.3f mm（%s）%s' % (len(slots), mw, '有铜' if wp.get('metal') else '无铜',
                                                         '，正好卡在极限、无余量' if abs(mw - cap) < C['limit_epsilon'] else ''),
-                         mw, cap, '%s.%s' % (wp.get('d', '?'), wp['num'])))
+                         mw, cap, '%s.%s' % (wp.get('d', '?'), wp['num']), at=[[wp['x'], wp['y']]]))
 
     # --- 导线宽度 ---
     if lines:
-        wmin = min(l[2] for l in lines)
+        wl = min(lines, key=lambda l: l[2])
+        wmin = wl[2]
         mw = _mm(wmin)
         sev = 'fail' if mw < C['trace_min'] else ('warn' if mw < C['trace_rec'] else 'info')
         F.append(Finding('trace_width', '导线宽度', 'dfm', sev, 'trace',
-                         '最细 %s mil = %.3f mm' % (wmin, mw), mw, C['trace_min']))
+                         '最细 %s mil = %.3f mm' % (wmin, mw), mw, C['trace_min'],
+                         at=[[(wl[0][0] + wl[1][0]) / 2.0, (wl[0][1] + wl[1][1]) / 2.0]]))
 
     # --- 铜到板边 ---
     bx0, by0, bx1, by1 = out
-    best = (1e9, '')
+    best = (1e9, '', None)
     for (a, b, w, lay, net) in lines:
         dd = min(a[0] - bx0, bx1 - a[0], a[1] - by0, by1 - a[1], b[0] - bx0, bx1 - b[0], b[1] - by0, by1 - b[1]) - w / 2.0
         if dd < best[0]:
-            best = (dd, '走线 (%s,%s) %.0f mil' % (round(a[0], 1), round(a[1], 1), w))
+            best = (dd, '走线 (%s,%s) %.0f mil' % (round(a[0], 1), round(a[1], 1), w), [a[0], a[1]])
     for p in pads:
         dd = min(p['x'] - bx0, bx1 - p['x'], p['y'] - by0, by1 - p['y']) - geom.pad_dims(p)[0] / 2
         if dd < best[0]:
-            best = (dd, '焊盘 %s.%s' % (p.get('d', '?'), p['num']))
+            best = (dd, '焊盘 %s.%s' % (p.get('d', '?'), p['num']), [p['x'], p['y']])
     me = _mm(best[0])
     sev = 'fail' if me < C['edge_cnc'] else ('warn' if me < C['edge_vcut'] else 'info')
     F.append(Finding('edge_copper', '铜到板边', 'dfm', sev, 'edge',
                      '最小 %.3f mm；CNC 锣边下限 %.2f，V-CUT 需 %.2f' % (me, C['edge_cnc'], C['edge_vcut']),
-                     me, C['edge_cnc'], best[1]))
+                     me, C['edge_cnc'], best[1], at=[best[2]] if best[2] else []))
 
     # --- 焊盘边到线边 ---
     worst = (1e9, None, None)
@@ -154,7 +163,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         F.append(Finding('pad_trace', '焊盘边到线边', 'dfm',
                          'fail' if mp < C['pad_trace_min'] else 'info', 'pad_trace',
                          '最小 %.3f mm @ %s.%s ↔ %s' % (mp, worst[1].get('d', '?'), worst[1]['num'], worst[2]),
-                         mp, C['pad_trace_min']))
+                         mp, C['pad_trace_min'], at=[[worst[1]['x'], worst[1]['y']]]))
 
     # --- 阻焊桥 ---
     if len(pads) > 1:
@@ -175,7 +184,8 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                              pa.get('d', '?'), pa['num'], pb.get('d', '?'), pb['num'], mg,
                              '（<3mil 工厂会开通窗，无桥）' if mg < C['mask_bridge_hard'] else ''),
                          mg, C['mask_bridge_min'],
-                         '(%s,%s)/(%s,%s)' % (pa['x'], pa['y'], pb['x'], pb['y'])))
+                         '(%s,%s)/(%s,%s)' % (pa['x'], pa['y'], pb['x'], pb['y']),
+                         at=[[pa['x'], pa['y']], [pb['x'], pb['y']]]))
 
     # --- 丝印压焊盘 ---
     if silk_path and os.path.exists(silk_path):
@@ -207,13 +217,16 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                     lx, ly = dx * ca - dy * sa, dx * sa + dy * ca
                     qx, qy = max(abs(lx) - hw, 0.0), max(abs(ly) - hh, 0.0)
                     if math.hypot(qx, qy) < r:
-                        hits['%s.%s' % (p.get('d', '?'), p['num'])] = (round(a[0], 2), round(a[1], 2))
+                        # Gerber 坐标是 mm，内部统一 mil
+                        hits['%s.%s' % (p.get('d', '?'), p['num'])] = (round(a[0] * geom.MM, 2),
+                                                                     round(a[1] * geom.MM, 2))
                         break
         F.append(Finding('silk_on_pad', '丝印压焊盘', 'dfm',
                          'fail' if hits else 'info', 'silk',
                          '%d 段丝印中命中 %d 个焊盘开窗%s' % (len(segs), len(hits),
                                                     ('：' + ', '.join(sorted(hits)[:6])) if hits else ''),
                          None, None, '共 %d 处' % len(hits) if hits else '',
+                         at=[[xy[0], xy[1]] for xy in hits.values()],
                          evidence=['来源 %s' % os.path.basename(silk_path)],
                          count=len(hits) or 1))
     return F

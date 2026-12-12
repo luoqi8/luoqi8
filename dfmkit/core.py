@@ -29,7 +29,8 @@ class Finding:
     detail: str
     measured: float = None  # 实测值（mm）
     limit: float = None     # 工艺下限（mm）
-    where: str = ''         # 位置描述
+    where: str = ''         # 位置描述（给人看的字符串）
+    at: list = field(default_factory=list)   # 结构化坐标 [[x, y], ...]（mil），供出图用
     count: int = 1          # 同类合并后的条数
     covered_by: str = ''    # 若另一来源也已检出，指向对方 rule_id
     evidence: list = field(default_factory=list)

@@ -10,7 +10,8 @@
 | 中文 README | `README.md` | ✅ |
 | 目标验收表 | 本文件 | ✅ |
 | 至少 3 个可运行的测试案例（安装步骤 / 运行命令 / 预期结果） | `cases/case1~3`（几何+DRC+GTO+`expected.json`）；运行命令见 README §3；预期结果见下表 | ✅ |
-| 可复现：不依赖预设结果 | 测试断言的是"计数/级别/覆盖"这类结构指标，不是截图 | ✅ |
+| 可复现：不依赖预设结果 | 测试断言的是"计数/级别/覆盖/出图完整性"这类结构指标，不是截图 | ✅ |
+| 有可交付的系统形态（非脚本片段） | `run.py` 一条命令串起导出→检查→报告；`dfmkit/render.py` 产出单文件 HTML 报告（板子俯视图 + 违规定位 + 筛选/联动） | ✅ |
 | 真实接入 EDA 工程 | 全部数据由 `tools/export.py` 通过嘉立创 EDA CLI 从真实工程导出；重导出与 `cases/case3` 逐项一致（97/229/52/54） | ✅ |
 | 功能演示视频 | 脚本已就绪（`docs/video.md`，6 个分镜、含预期画面）；视频待录制 | ⬜ |
 | 统一话题 `#嘉立创EDA AI生态热身赛` | README 首行 | ✅ |
@@ -26,6 +27,8 @@
 | 定位到具体对象 | 每条 Finding 带位号/坐标 | 如 `D1.1, J1.1, J1.2, J1.3, J2.2, SW1.4` | ✅ |
 | 工艺可切换 | `profiles/*.json` | 双层↔四层切换后 WARN 5→3 | ✅ |
 | 可复现 | `tests/run_cases.py` 退出码 | 三案例全部 PASS | ✅ |
+| 结论一眼看懂 | HTML 报告 + 控制台一句话结论 | 「不可直接下单 — 7 项越界，1 项踩线」 | ✅ |
+| 问题能定位 | 每条 fail/warn 带 `at` 坐标，落在俯视图上 | 测试断言"无坐标即失败" | ✅ |
 
 ## 三、三个测试案例（预期结果）
 
@@ -49,7 +52,14 @@ python -V
 python tests/run_cases.py
 # 期望：三行 PASS + "全部通过"，退出码 0
 
-# 3. 单案例、指定工艺档案
+# 3. 出可视化报告（一条命令，不用装 EDA）
+python run.py --case case3 --out out/case3 --open
+# 期望：out/case3/report.html 打开后能看到板子俯视图与 7 个 FAIL / 1 个 WARN 标记
+
+# 4. 从真实工程开始（需要本机装嘉立创 EDA 专业版）
+python run.py --project "/path/to/板.eprj3" --out out/ --open
+
+# 5. 单案例、指定工艺档案（不要 HTML）
 python -m dfmkit.cli --dir cases/case3/geometry \
   --drc cases/case3/drc.json \
   --silk cases/case3/gerber/Gerber_TopSilkscreenLayer.GTO \

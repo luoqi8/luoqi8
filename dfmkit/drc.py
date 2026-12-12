@@ -63,5 +63,6 @@ def load(raw):
             detail=detail,
             measured=None, limit=None,
             where=where, count=len(items),
+            at=[[pos['x'], pos['y']]] if pos.get('x') is not None and pos.get('y') is not None else [],
             evidence=['%s / %s' % (rule, et)]))
     return out, (raw or {}).get('state'), (raw or {}).get('totalCount')

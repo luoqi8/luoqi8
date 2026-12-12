@@ -20,6 +20,12 @@ jobs:
         run: python tests/run_cases.py
       - name: 工艺档案自检（20 字段是否齐全）
         run: python -m dfmkit.cli --list-profiles
+      - name: 全流程出报告（HTML 应含板框图元）
+        run: |
+          python run.py --case case3 --out /tmp/out3
+          test -s /tmp/out3/report.html
+          grep -q '<path class="board"' /tmp/out3/report.html
+          grep -q 'DRC 盲区' /tmp/out3/report.html
       - name: 单案例出报告（Markdown 产物应非空）
         run: |
           python -m dfmkit.cli --dir cases/case3/geometry \

@@ -7,7 +7,7 @@
 """
 import argparse, json, os, sys
 
-from . import geom, dfm, drc, merge, profiles
+from . import geom, dfm, drc, merge, profiles, render
 from .core import Report
 
 
@@ -36,7 +36,8 @@ def load_data(d):
     lines = [((l['x1'], l['y1']), (l['x2'], l['y2']), l['w'], l['layer'], l.get('net') or '')
              for l in bf['lines']]
     out = geom.outline_bbox(bf['outline'][0])
-    return {'pads': pads, 'vias': vias, 'lines': lines, 'out': out}
+    return {'pads': pads, 'vias': vias, 'lines': lines, 'out': out,
+            'outline': bf['outline']}
 
 
 def main(argv=None):
@@ -49,6 +50,7 @@ def main(argv=None):
     ap.add_argument('--list-profiles', action='store_true', help='列出内置档案')
     ap.add_argument('--json', help='输出 JSON 路径')
     ap.add_argument('--md', help='输出 Markdown 路径')
+    ap.add_argument('--html', help='输出单文件 HTML 报告（板子俯视图 + 违规定位）')
     a = ap.parse_args(argv)
 
     if a.list_profiles:
@@ -82,6 +84,15 @@ def main(argv=None):
         json.dump(rep.to_dict(), open(a.json, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if a.md:
         open(a.md, 'w', encoding='utf-8').write(rep.markdown())
+    if a.html:
+        silk_name = os.path.basename(a.silk) if a.silk else None
+        cmd = 'python -m dfmkit.cli --dir %s --drc %s%s --project %s --profile %s' % (
+            os.path.basename(os.path.abspath(a.dir)) or 'geometry',
+            os.path.basename(a.drc) if a.drc else '<drc.json>',
+            (' --silk %s' % os.path.basename(a.silk)) if a.silk else '',
+            a.project, a.profile)
+        open(a.html, 'w', encoding='utf-8').write(
+            render.html(rep, data, silk_name=silk_name, command=cmd))
     return 0
 
 
