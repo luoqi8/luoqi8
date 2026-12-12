@@ -1,0 +1,5 @@
+# 统一换行，避免 Windows/macOS 提交互相污染 diff
+* text=auto eol=lf
+*.GTO text eol=lf
+*.zip binary
+*.png binary
