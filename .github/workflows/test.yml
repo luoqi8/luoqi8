@@ -1,0 +1,29 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  cases:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.8", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # 无第三方依赖，不装包；cases/ 里的数据自带，不需要 EDA
+      - name: 回归测试（三个案例）
+        run: python tests/run_cases.py
+      - name: 工艺档案自检（20 字段是否齐全）
+        run: python -m dfmkit.cli --list-profiles
+      - name: 单案例出报告（Markdown 产物应非空）
+        run: |
+          python -m dfmkit.cli --dir cases/case3/geometry \
+            --drc cases/case3/drc.json \
+            --silk cases/case3/gerber/Gerber_TopSilkscreenLayer.GTO \
+            --project DFM-BadCase --profile jlc-4l-1oz --md /tmp/out.md
+          test -s /tmp/out.md

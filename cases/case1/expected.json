@@ -1,0 +1,29 @@
+{
+ "id": "case1-555",
+ "name": "555 呼吸灯板（DRC 全绿的正常板）",
+ "board": "41.9 × 34.3 mm / 31 器件 / 220 段 / 52 过孔",
+ "drc": {
+  "state": "passed",
+  "total": 0
+ },
+ "expect": {
+  "counts": {
+   "fail": 1,
+   "warn": 5,
+   "drc": 0,
+   "dfm": 12
+  },
+  "rules": {
+   "silk_on_pad": "fail",
+   "via_hole_min": "warn",
+   "mask_bridge": "warn",
+   "slot_width": "warn",
+   "edge_copper": "warn",
+   "npth_void_min": "warn",
+   "via_annular_min": "info",
+   "trace_width": "info"
+  },
+  "silk_hits_min": 7,
+  "claim": "原生 DRC 0 违规，但 DFM 查出 7 处丝印压盘、5 项工艺贴限——DRC 结构上不做这些检查。"
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "id": "case2-cross-project",
+ "name": "另一工程（尺寸与框形都不同的泛化验证）",
+ "board": "94.2 × 94.4 mm / 64 器件 / 435 段 / 23 过孔 / 圆弧板框",
+ "drc": {
+  "state": "failed",
+  "total": 1
+ },
+ "expect": {
+  "counts": {
+   "fail": 3,
+   "warn": 2,
+   "drc": 1,
+   "dfm": 10
+  },
+  "rules": {
+   "silk_on_pad": "fail",
+   "mask_bridge": "fail",
+   "tht_annular_min": "warn",
+   "via_hole_min": "warn",
+   "edge_copper": "info"
+  },
+  "silk_hits_min": 1,
+  "claim": "同一套规则、不调参，在尺寸差 5 倍、圆弧板框的工程上同样跑通，说明规则不是对单板拟合。"
+ }
+}

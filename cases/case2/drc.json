@@ -1,0 +1,1 @@
+{"state": "failed", "totalCount": 1, "violations": [{"ruleName": "copperThickness1oz", "errorType": "Safe Spacing", "layerIds": [1], "position": {"x": 328.228, "y": 832.913}, "obj1": "3c7fec4dafd82c48e3", "obj2": "3c7fec4dafd82c48e13", "obj1Type": "SMD Pad", "obj2Type": "TH Pad", "minDistance": 0, "clearance": 0.59843, "globalIndex": "err2"}]}

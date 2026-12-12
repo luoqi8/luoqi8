@@ -1,0 +1,156 @@
+# -*- coding: utf-8 -*-
+"""统一条目模型：DRC 与 DFM 的检查结果都归一到 Finding，才能合并、去重、对照覆盖。"""
+from dataclasses import dataclass, field, asdict
+
+
+# 工艺类别 —— 合并去重与"谁覆盖谁"的对照都靠它
+CAT = {
+    'hole': '孔尺寸',
+    'annular': '焊环',
+    'hole_gap': '孔间距',
+    'slot': '槽孔',
+    'npth': '无铜孔',
+    'trace': '导线',
+    'pad_trace': '焊盘-导线间距',
+    'pad_pad': '焊盘-焊盘间距',
+    'edge': '板边',
+    'mask': '阻焊',
+    'silk': '丝印',
+}
+
+
+@dataclass
+class Finding:
+    rule_id: str            # 稳定标识，例如 via_hole_min
+    title: str
+    source: str             # 'drc' | 'dfm'
+    severity: str           # 'fail' | 'warn' | 'info'
+    category: str           # CAT 的键
+    detail: str
+    measured: float = None  # 实测值（mm）
+    limit: float = None     # 工艺下限（mm）
+    where: str = ''         # 位置描述
+    count: int = 1          # 同类合并后的条数
+    covered_by: str = ''    # 若另一来源也已检出，指向对方 rule_id
+    evidence: list = field(default_factory=list)
+
+    def key(self):
+        return (self.category, self.rule_id)
+
+
+class Report:
+    def __init__(self, project='', board=''):
+        self.project = project
+        self.board = board
+        self.findings = []
+        self.meta = {}
+
+    def add(self, f):
+        self.findings.append(f)
+        return f
+
+    def by(self, source=None, severity=None):
+        out = self.findings
+        if source:
+            out = [f for f in out if f.source == source]
+        if severity:
+            out = [f for f in out if f.severity == severity]
+        return out
+
+    def counts(self):
+        return {
+            'fail': len(self.by(severity='fail')),
+            'warn': len(self.by(severity='warn')),
+            'drc': len(self.by(source='drc')),
+            'dfm': len(self.by(source='dfm')),
+        }
+
+    def to_dict(self):
+        return {
+            'project': self.project,
+            'board': self.board,
+            'meta': self.meta,
+            'counts': self.counts(),
+            'findings': [asdict(f) for f in self.findings],
+        }
+
+    def text(self):
+        order = {'fail': 0, 'warn': 1, 'info': 2}
+        rows = sorted(self.findings, key=lambda f: (order[f.severity], f.source, f.rule_id))
+        w = 88
+        out = []
+        out.append('%s  %s' % (self.project, self.board))
+        for line in self.meta.get('banner', []):
+            out.append(line)
+        out.append('=' * w)
+        for f in rows:
+            tag = {'fail': 'FAIL', 'warn': 'WARN', 'info': 'INFO'}[f.severity]
+            src = 'DRC' if f.source == 'drc' else 'DFM'
+            cov = ('  [已由 %s 覆盖]' % f.covered_by) if f.covered_by else ''
+            out.append('%-5s %-4s %-34s %s' % (tag, src, f.title, cov))
+            if f.measured is not None and f.limit is not None:
+                out.append('      实测 %.3f / 下限 %.3f mm  (余量 %+.3f)' % (f.measured, f.limit, f.measured - f.limit))
+            out.append('      %s' % f.detail)
+            if f.where:
+                out.append('      位置 %s' % f.where)
+            for e in f.evidence[:2]:
+                out.append('      · %s' % e)
+            out.append('')
+        out.append('-' * w)
+        c = self.counts()
+        out.append('合计：FAIL %d / WARN %d   （DRC 来源 %d 条，DFM 来源 %d 条）' % (c['fail'], c['warn'], c['drc'], c['dfm']))
+        cov = self.coverage()
+        if (self.meta.get('drc') or {}).get('total', 0) == 0:
+            out.append('覆盖对照：原生 DRC 无违规；DFM 独立给出 %d 项工艺发现，全部是 DRC 不会报的'
+                       % cov['dfm_total'])
+        else:
+            out.append('覆盖对照：DFM 检出 %d 项，其中 %d 项 DRC 亦能检出、%d 项为 DRC 盲区'
+                       % (cov['dfm_total'], cov['both'], cov['dfm_only']))
+            blind = [f.title for f in self.by(source='dfm')
+                     if f.covered_by == '' and (f.severity in ('fail', 'warn'))]
+            if blind:
+                out.append('DRC 盲区明细：' + '、'.join(blind))
+        return '\n'.join(out)
+
+    def coverage(self):
+        """只统计"真问题"(fail/warn，含被 DRC 覆盖后降级的)，
+        INFO 是达标项的留档，不应算进盲区。"""
+        dfm = self.by(source='dfm')
+        act = [f for f in dfm if f.severity in ('fail', 'warn') or f.covered_by]
+        both = [f for f in act if f.covered_by]
+        cats = {f.category for f in act}
+        return {'dfm_total': len(act), 'both': len(both), 'dfm_only': len(act) - len(both),
+                'drc_only': len([f for f in self.by(source='drc') if f.category not in cats])}
+
+    def markdown(self):
+        c = self.counts()
+        cov = self.coverage()
+        L = []
+        L.append('## %s · %s' % (self.project, self.board))
+        L.append('')
+        for line in self.meta.get('banner', []):
+            L.append('`%s`' % line)
+        L.append('')
+        L.append('| 来源 | FAIL | WARN |')
+        L.append('|---|---|---|')
+        for s in ('drc', 'dfm'):
+            L.append('| %s | %d | %d |' % (s.upper(),
+                                           len(self.by(source=s, severity='fail')),
+                                           len(self.by(source=s, severity='warn'))))
+        L.append('')
+        L.append('| 级别 | 来源 | 规则 | 实测 | 下限 | 说明 |')
+        L.append('|---|---|---|---|---|---|')
+        order = {'fail': 0, 'warn': 1, 'info': 2}
+        for f in sorted(self.findings, key=lambda f: (order[f.severity], f.source, f.rule_id)):
+            L.append('| %s | %s | %s | %s | %s | %s |' % (
+                f.severity.upper(), f.source.upper(), f.title.replace('|', '/'),
+                '-' if f.measured is None else '%.3f' % f.measured,
+                '-' if f.limit is None else '%.3f' % f.limit,
+                f.detail.replace('|', '/')))
+        L.append('')
+        if (self.meta.get('drc') or {}).get('total', 0) == 0:
+            L.append('> 原生 DRC 无违规；DFM 独立给出 %d 项工艺发现。' % cov['dfm_total'])
+        else:
+            L.append('> DFM 独立检出 %d 项：其中 %d 项 DRC 亦能检出，%d 项为 DRC 盲区。'
+                     % (cov['dfm_total'], cov['both'], cov['dfm_only']))
+        return '\n'.join(L)

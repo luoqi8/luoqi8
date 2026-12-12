@@ -1,0 +1,168 @@
+# -*- coding: utf-8 -*-
+"""几何内核（内部统一用 mil，输出时再换 mm）。所有跨工程的数据怪癖都在这里吸收。"""
+import math, json, os, sys
+
+MIL = 0.0254
+MM = 1 / MIL
+
+
+def load(path):
+    d = json.load(open(path, encoding='utf-8'))
+    return d.get('value', d) if isinstance(d, dict) else d
+
+
+def normalize_pad(p):
+    """兼容三种历史数据形态：pad 为 list、为 JSON 字符串；ELLIPSE 把同一尺寸存成 mm/mil。"""
+    if isinstance(p.get('pad'), str):
+        try:
+            p['pad'] = json.loads(p['pad'])
+        except Exception:
+            p['pad'] = ['RECT', 400, 400, 0]
+    if isinstance(p.get('hole'), str):
+        try:
+            p['hole'] = json.loads(p['hole'])
+        except Exception:
+            p['hole'] = None
+    if isinstance(p.get('exp'), (int, float)):
+        p['exp'] = {'topSolderMask': p['exp'], 'bottomSolderMask': p['exp']}
+    p.setdefault('exp', {})
+    p['exp_mil'] = (p['exp'] or {}).get('topSolderMask')
+    if p['exp_mil'] is None:
+        p['exp_mil'] = 2.0
+    return p
+
+
+def pad_dims(p):
+    """返回 (w, h) mil。pad 值 <10 且换算后不小于孔径时判为 mm。"""
+    w, h = float(p['pad'][1]), float(p['pad'][2])
+    hole = p.get('hole')
+    if hole:
+        hmin = min(float(hole[1]), float(hole[2]) if len(hole) > 2 else float(hole[1]))
+        if w < 10 and w * 39.3701 >= hmin * 0.9:
+            w *= 39.3701
+        if h < 10 and h * 39.3701 >= hmin * 0.9:
+            h *= 39.3701
+    return w, h
+
+
+def is_round(p):
+    return p['pad'][0] in ('OVAL', 'ELLIPSE')
+
+
+def pad_d(p):
+    w, h = pad_dims(p)
+    return max(w, h) if p['pad'][0] == 'ELLIPSE' else min(w, h)
+
+
+def pad_rect(p):
+    w, h = pad_dims(p)
+    a = math.radians(p.get('rot') or 0)
+    ca, sa = math.cos(a), math.sin(a)
+    return [(p['x'] + sx * w / 2 * ca - sy * h / 2 * sa,
+             p['y'] + sx * w / 2 * sa + sy * h / 2 * ca) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def pad_edges(p):
+    q = pad_rect(p)
+    return [(q[i], q[(i + 1) % 4]) for i in range(4)]
+
+
+def oval_core(p):
+    """OVAL = 胶囊体；ELLIPSE 近似为圆。返回 (ax, ay, bx, by, r)。"""
+    w, h = pad_dims(p)
+    a = math.radians(p.get('rot') or 0)
+    ca, sa = math.cos(a), math.sin(a)
+    if p['pad'][0] == 'ELLIPSE':
+        return (p['x'], p['y'], p['x'], p['y'], max(w, h) / 2.0)
+    r = min(w, h) / 2.0
+    half = abs(w - h) / 2.0
+    ox, oy = (half, 0.0) if w >= h else (0.0, half)
+    return (p['x'] - ox * ca + oy * sa, p['y'] - ox * sa - oy * ca,
+            p['x'] + ox * ca - oy * sa, p['y'] + ox * sa + oy * ca, r)
+
+
+def seg_pt(px, py, ax, ay, bx, by):
+    dx, dy = bx - ax, by - ay
+    L2 = dx * dx + dy * dy
+    if L2 < 1e-12:
+        return math.hypot(px - ax, py - ay)
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def _cross(a, b, c, e):
+    def o(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    o1, o2 = o(a, b, c), o(a, b, e)
+    o3, o4 = o(c, e, a), o(c, e, b)
+    return (o1 * o2 < 0) and (o3 * o4 < 0)
+
+
+def seg_seg(a, b, c, e):
+    if _cross(a, b, c, e):
+        return 0.0
+    return min(seg_pt(*a, *c, *e), seg_pt(*b, *c, *e), seg_pt(*c, *a, *b), seg_pt(*e, *a, *b))
+
+
+def pad_pt_dist(p, px, py):
+    if is_round(p):
+        ax, ay, bx, by, r = oval_core(p)
+        return max(0.0, seg_pt(px, py, ax, ay, bx, by) - r)
+    return min(seg_pt(px, py, *a, *b) for a, b in pad_edges(p))
+
+
+def pad_seg_dist(p, a, b):
+    if is_round(p):
+        ax, ay, bx, by, r = oval_core(p)
+        return max(0.0, seg_seg(a, b, (ax, ay), (bx, by)) - r)
+    return min(seg_seg(a, b, c, e) for c, e in pad_edges(p))
+
+
+def pad_pair_dist(p, q):
+    A = oval_core(p) if is_round(p) else None
+    B = oval_core(q) if is_round(q) else None
+    if A and B:
+        return max(0.0, seg_seg((A[0], A[1]), (A[2], A[3]), (B[0], B[1]), (B[2], B[3])) - A[4] - B[4])
+    if A and not B:
+        return max(0.0, min(seg_seg((A[0], A[1]), (A[2], A[3]), c, e) for c, e in pad_edges(q)) - A[4])
+    if B and not A:
+        return max(0.0, min(seg_seg((B[0], B[1]), (B[2], B[3]), c, e) for c, e in pad_edges(p)) - B[4])
+    return min(seg_seg(c, e, f, g) for c, e in pad_edges(p) for f, g in pad_edges(q))
+
+
+def outline_bbox(poly):
+    """支持 ARC 的板框 bbox。"""
+    if isinstance(poly, dict):
+        poly = poly.get('polygon')
+    xs, ys = [], []
+    x, y = float(poly[0]), float(poly[1])
+    xs.append(x); ys.append(y)
+    i = 2
+    while i < len(poly):
+        t = poly[i]
+        if t == 'L':
+            i += 1
+            while i + 1 < len(poly) and not isinstance(poly[i], str):
+                x, y = float(poly[i]), float(poly[i + 1])
+                xs.append(x); ys.append(y); i += 2
+        elif t == 'ARC':
+            sweep, ex, ey = float(poly[i + 1]), float(poly[i + 2]), float(poly[i + 3])
+            i += 4
+            for k in range(1, 9):
+                xs.append(x + (ex - x) * k / 8.0)
+                ys.append(y + (ey - y) * k / 8.0)
+            x, y = ex, ey
+            xs.append(x); ys.append(y)
+        else:
+            i += 1
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def hole_dim(h):
+    if not h:
+        return None
+    return float(h[1]) if h[0] == 'ROUND' else min(float(h[1]), float(h[2]))
+
+
+def nearest_side(p):
+    return 1 if p['layer'] == 12 else p['layer']

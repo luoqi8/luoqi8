@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 导出产物与临时目录
+out/
+export_test/
+tmp/
+*.zip
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+debug.log

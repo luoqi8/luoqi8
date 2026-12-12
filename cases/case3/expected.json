@@ -1,0 +1,33 @@
+{
+ "id": "case3-badcase",
+ "name": "反例板（人为注入 7 类缺陷）",
+ "board": "41.9 × 34.3 mm，在 case1 的副本上注入了孔径/环宽/槽宽/线宽/板边/阻焊/丝印 7 类违规",
+ "drc": {
+  "state": "failed",
+  "total": 54
+ },
+ "expect": {
+  "counts": {
+   "fail": 7,
+   "warn": 1,
+   "drc": 3,
+   "dfm": 12
+  },
+  "rules": {
+   "via_annular_min": "fail",
+   "slot_width": "fail",
+   "trace_width": "info",
+   "edge_copper": "info",
+   "mask_bridge": "fail",
+   "silk_on_pad": "fail",
+   "via_hole_min": "info"
+  },
+  "covered_rules": [
+   "via_hole_min",
+   "trace_width",
+   "edge_copper"
+  ],
+  "drc_blind_min": 5,
+  "claim": "DRC 报 54 项，只覆盖 7 类缺陷中的 3 类；环宽/槽宽/阻焊桥/丝印/掏铜 5 类它一条都报不出来。"
+ }
+}
