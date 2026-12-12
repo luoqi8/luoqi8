@@ -10,8 +10,9 @@ if (!_pcb) throw new Error('工程里没有 PCB（确认 wait_ready.js 已成功
 const _tab = await eda.dmt_EditorControl.openDocument(_pcb.uuid);
 await eda.dmt_EditorControl.waitForDocumentReady(_tab, 90000);
 
-const OUT = A.out || 'D:/dfm-export/';
-if (!/\/$/.test(OUT)) throw new Error('args.out 必须是已存在且以 / 结尾的绝对路径');
+const OUT = A.out;
+if (!OUT) throw new Error('需要 args.out：一个以 / 结尾的绝对目录');
+if (!/\/$/.test(OUT)) throw new Error('args.out 必须以 / 结尾');
 await eda.sys_FileSystem.createDirectoryInFileSystem(OUT);
 
 // 文件名带工程名，便于追溯；格式参数固定 4.6 + mm，与 dfmkit.gparse 的解析假设一致
