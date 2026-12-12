@@ -32,12 +32,23 @@ def load_data(d):
 
     vp = os.path.join(d, 'vias_detail.json')
     vias = geom.load(vp) if os.path.exists(vp) else bf['vias']
+    # 老导出的 board_final 只存了直径、没存孔径，算不出焊环。
+    # 丢掉而不是补一个假孔径——补了就会得出一个看着像真的结论。
+    dropped = 0
+    if not os.path.exists(vp):
+        keep = []
+        for v in vias:
+            if isinstance(v, dict) and v.get('hole') is not None and v.get('d') is not None:
+                keep.append(v)
+            else:
+                dropped += 1
+        vias = keep
 
     lines = [((l['x1'], l['y1']), (l['x2'], l['y2']), l['w'], l['layer'], l.get('net') or '')
              for l in bf['lines']]
     out = geom.outline_bbox(bf['outline'][0])
     return {'pads': pads, 'vias': vias, 'lines': lines, 'out': out,
-            'outline': bf['outline']}
+            'outline': bf['outline'], 'dropped_vias': dropped}
 
 
 def main(argv=None):

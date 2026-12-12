@@ -18,9 +18,8 @@ import argparse, json, os, subprocess, sys, time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from dfmkit import geom, dfm, drc, merge, profiles, render
-from dfmkit.cli import load_data
-from dfmkit.core import Report
+from dfmkit import render
+from dfmkit.pipeline import analyse, verdict
 
 
 def export_from_eda(project, out_dir, extra):
@@ -32,34 +31,6 @@ def export_from_eda(project, out_dir, extra):
     if rc != 0:
         sys.exit('导出失败（退出码 %d）。若是会话问题，先确认编辑器开着该工程，'
                  '或用 --export-args "--session <id>" 指定。' % rc)
-
-
-def analyse(gdir, drc_path, silk, name, profile, caps_override=None):
-    data = load_data(gdir)
-    pmeta, caps = profiles.load(profile)
-    if caps_override:
-        caps = dict(caps, **caps_override)
-    rep = Report(name, '%.1f × %.1f mm' % ((data['out'][2] - data['out'][0]) * geom.MIL,
-                                           (data['out'][3] - data['out'][1]) * geom.MIL))
-    rep.meta = {'profile': pmeta, 'banner': profiles.describe(pmeta, caps),
-                'pads': len(data['pads']), 'vias': len(data['vias']), 'lines': len(data['lines'])}
-    for f in dfm.run(data, caps, silk):
-        rep.add(f)
-    if drc_path:
-        df, state, total = drc.load(json.load(open(drc_path, encoding='utf-8')))
-        rep.meta['drc'] = {'state': state, 'total': total}
-        rep.findings = merge.merge(df, rep.findings)
-    return rep, data
-
-
-def verdict(rep):
-    c = rep.counts()
-    cov = rep.coverage()
-    if c['fail']:
-        return '不可直接下单 — %d 项越界，%d 项踩线' % (c['fail'], c['warn'])
-    if c['warn']:
-        return '可下单，但有 %d 项踩在工艺边缘' % c['warn']
-    return '无越界项'
 
 
 def main(argv=None):
