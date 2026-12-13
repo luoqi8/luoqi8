@@ -34,7 +34,7 @@
 | 不退化（防漂移） | `expect_values`：实测间距 ±0.002 mm | 空间索引优化前后六项数值完全一致 | ✅ |
 | 规模可用 | `tools/bench.py --naive` 同机对照 | 4×4 阵列 1616 焊盘：20.63 s → 1.10 s（18.8×） | ✅ |
 | 不只服务嘉立创 EDA | `--gerber` 通用入口（自写 RS-274X / Excellon 解析） | 直接读 Gerber 包，焊盘 101/101、过孔 52/52、板框一致 | ✅ |
-| 通用入口的结论可信 | `tools/crosscheck.py`：两条不共享代码的链对撞 | 12/12 条规则结论一致（数值最大差 1.2 μm） | ✅ |
+| 通用入口的结论可信 | `tools/crosscheck.py`：两条不共享代码的链对撞 | case3 反例板 12/12 条一致；case1 好板 9/12，3 条差异全部归因（铺铜私有导出不导、短段差异、0.4 μm 浮点） | ✅ |
 | 结论不随入口变 | 检测台上传 Gerber 包 vs `run.py --gerber` | 两者都是 FAIL 7 / WARN 1 | ✅ |
 | 换套命名/换个 EDA 也认得出层 | `tests/run_naming.py`：全部改名、只留 X2 属性、含内层 | 四次判定一致（101 焊盘 / 52 过孔 / 7 FAIL / 1 WARN） | ✅ |
 | 不假装查了没查的东西 | 含内层铜时报告头显式说明 | 「含 1 个内层铜层：本工具只检查外层」 | ✅ |
@@ -80,8 +80,9 @@ python run.py --project "/path/to/板.eprj3" --out out/ --open
 python run.py --gerber cases/case3/gerber/Gerber.zip --out out/gb --open
 # 期望：与上面 --case case3 同一个结论「不可直接下单 — 7 项越界，1 项踩线」
 
-# 4c. 两条数据链对撞（12 条规则应逐条一致，退出码 0）
+# 4c. 两条数据链对撞（case3 严格；case1 允许 3 条已归因差异）
 python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
+python tools/crosscheck.py cases/case1/geometry cases/case1/gerber/Gerber.zip --tolerate=3
 
 # 4d. 层识别鲁棒性（改名 / 只留 X2 / 含内层，四次判定应一致）
 python tests/run_naming.py

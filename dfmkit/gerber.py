@@ -133,6 +133,11 @@ class Layer(object):
         self.segs = []       # ((x1,y1),(x2,y2),width_mm)
         self.flashes = []    # {'x','y','w','h','shape','bbox'}
         self.regions = []    # 多边形包围盒 [(x0,y0,x1,y1)]
+        # 铺铜多边形的顶点。嘉立创/立创导出铺铜时会做两件事：G36/G37 画填充，
+        # 再用一条细线把同一圈轮廓描一遍。描边不是走线——它和填充边界重合，
+        # 当成走线会得出"这块板有 8 mil 细线""铜离板边只有 0.26 mm"这种结论
+        # （实测 case1：EDA 侧最细 12 mil、离边 0.381 warn，Gerber 侧变成 8 mil、0.2565 fail）。
+        self.region_pts = []
         self.note = []
         self.unit_scale = 1.0
 
@@ -232,6 +237,9 @@ def parse_gerber(path):
             xs = [p[0] for p in region_pts]
             ys = [p[1] for p in region_pts]
             L.regions.append((min(xs), min(ys), max(xs), max(ys)))
+            # 顶点也留一份：有的 EDA 导出铺铜时把轮廓再用细光圈描一遍，
+            # 那些描边端点就落在这些顶点上（见 Layer.region_pts 的说明）
+            L.region_pts.extend(region_pts)
         del region_pts[:]
 
     for raw in re.split(r'[\*\n\r]+', txt):

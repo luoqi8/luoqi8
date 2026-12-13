@@ -306,12 +306,20 @@ def load_package(path, use_bottom=True):
         notes.append('顶层铜有 %d 个 aperture 宏焊盘，尺寸按包围盒近似' % macro_hits)
 
     # ---- 走线 ----
-    lines = _collect_lines(top, 1)
+    lines, pour = _collect_lines(top, 1)
+    if pour:
+        notes.append('顶层铜有 %d 段是铺铜轮廓描边：算间距时算铜，但不计入"最细线宽"'
+                     % len(pour))
     if use_bottom and 'bot_copper' in roles:
         bot = gerber.parse_gerber(roles['bot_copper'])
         if bot.regions:
             notes.append('底层铜含 %d 个铺铜区（region），已跳过' % len(bot.regions))
-        lines += _collect_lines(bot, 2)
+        bl, bp = _collect_lines(bot, 2)
+        lines += bl
+        pour += bp
+        if bp:
+            notes.append('底层铜有 %d 段是铺铜轮廓描边：算间距时算铜，但不计入"最细线宽"'
+                         % len(bp))
         # 只在底层出现的贴片焊盘也要收进来（单面贴 + 双面贴的板子）
         top_pos = set((round(f['x'] / 0.05), round(f['y'] / 0.05)) for f in top.flashes)
         extra = 0
@@ -397,22 +405,88 @@ def load_package(path, use_bottom=True):
         'outline': [],
         'dropped_vias': 0,
         'source': 'gerber',
+        # 铺铜轮廓描边（闭合环）。是铜，但不是走线：只用来把描边排除在"最细线宽"之外
+        'pour_segs': pour,
         # 包里自带的顶层丝印，调用方不用再去猜文件名（zip 包在临时目录里）
         'silk_path': roles.get('top_silk'),
     }
     return data, notes
 
 
+def _split_pour(segs, regions, tol=0.05):
+    """把"铺铜轮廓描边"从走线里分出来，返回 (走线段, 铺铜描边段)。
+
+    嘉立创/立创导出铺铜时会画两遍：G36/G37 画填充，再用一条细线（本例 8 mil）
+    沿同一圈轮廓描一遍。描边**还是铜**——算间距、算铜到板边时必须算进去，
+    否则会漏报铺铜压无铜孔这种真问题。但它**不是走线**：那条 8 mil 是导出用的
+    笔宽，不是设计线宽，拿去当"最细线宽"会得出"这块板有 8 mil 细线"的错误结论
+    （实测 EDA 侧最细 12 mil）。
+
+    判定方式：描边一定是**闭合环**（每个端点恰好接两条段），且整环包围盒落在某个
+    铺铜区包围盒内（描边照填充多边形画，包围盒必然重合）。有分叉的不是描边。
+    """
+    if not regions or not segs:
+        return segs, []
+
+    def k(p):
+        return (round(p[0], 3), round(p[1], 3))
+
+    adj = {}
+    for i, (a, b, _w) in enumerate(segs):
+        adj.setdefault(k(a), []).append(i)
+        adj.setdefault(k(b), []).append(i)
+
+    pour, seen = set(), set()
+    for i in range(len(segs)):
+        if i in seen:
+            continue
+        stack, comp, deg = [i], [], {}
+        while stack:
+            j = stack.pop()
+            if j in seen:
+                continue
+            seen.add(j)
+            comp.append(j)
+            a, b, _w = segs[j]
+            for p in (a, b):
+                deg[k(p)] = deg.get(k(p), 0) + 1
+                for m in adj[k(p)]:
+                    if m not in seen:
+                        stack.append(m)
+        # 必须**每个**端点都恰好接两条段：闭合环。只有"没有分叉"是不够的——
+        # 一条 4 段的折线也是无分叉的，那样会把真的细线（case3 注入的 3 mil）
+        # 当成铺铜描边排除掉，缺陷就漏报了。
+        if len(comp) < 4 or set(deg.values()) != {2}:
+            continue
+        pts = [pp for pp in deg]
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        for (rx0, ry0, rx1, ry1) in regions:
+            if (x0 >= rx0 - tol and y0 >= ry0 - tol and
+                    x1 <= rx1 + tol and y1 <= ry1 + tol):
+                pour.update(comp)
+                break
+    if not pour:
+        return segs, []
+    return ([s for i, s in enumerate(segs) if i not in pour],
+            [s for i, s in enumerate(segs) if i in pour])
+
+
 def _collect_lines(layer, lay_id):
-    """把 Gerber 线段收成 dfm 的 line 元组 (a, b, w, layer, net)。坐标 mil。"""
-    out = []
-    for (a, b, w) in layer.segs:
-        if abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) < 1e-9:
-            continue                      # 零长度段
-        out.append(((a[0] * MM2MIL, a[1] * MM2MIL),
-                    (b[0] * MM2MIL, b[1] * MM2MIL),
-                    w * MM2MIL, lay_id, ''))
-    return out
+    """把 Gerber 线段收成 dfm 的 line 元组 (a, b, w, layer, net)。坐标 mil。
+
+    返回 (全部铜线段, 其中属于铺铜描边的 4 元组)，后者只用来把描边排除在
+    "最细线宽"之外（见 _split_pour）。
+    """
+    segs = [s for s in layer.segs
+            if not (abs(s[0][0] - s[1][0]) < 1e-9 and abs(s[0][1] - s[1][1]) < 1e-9)]
+    keep, pour = _split_pour(segs, layer.regions)
+    conv = lambda ss: [((a[0] * MM2MIL, a[1] * MM2MIL), (b[0] * MM2MIL, b[1] * MM2MIL),
+                        w * MM2MIL, lay_id) for (a, b, w) in ss]
+    # 注意：铺铜描边仍然要进 lines（它是铜，间距规则必须看到它），
+    # pour 只是给它打个标记，让"最细线宽"能把描边排除掉。
+    return ([tuple(l) + ('',) for l in conv(segs)], conv(pour))
 
 
 if __name__ == '__main__':

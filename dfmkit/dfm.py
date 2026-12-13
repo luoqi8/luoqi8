@@ -283,7 +283,11 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
 
     # --- 导线宽度 ---
     if lines:
-        wl = min(lines, key=lambda l: l[2])
+        # 铺铜轮廓描边是铜、但不是走线：那条细线是导出用的笔宽，不是设计线宽。
+        # 不排除就会把"这块板最细 8 mil"报到报告上（真实是 12 mil）。
+        pour = set(tuple(l[:4]) for l in (data.get('pour_segs') or ()))
+        cand = [l for l in lines if tuple(l[:4]) not in pour] if pour else lines
+        wl = min(cand or lines, key=lambda l: l[2])
         wmin = wl[2]
         mw = _mm(wmin)
         sev = 'fail' if mw < C['trace_min'] else ('warn' if mw < C['trace_rec'] else 'info')
