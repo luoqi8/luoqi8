@@ -65,6 +65,8 @@ def analyse(gdir, drc_path=None, silk=None, name='project', profile='jlc-2l-1oz'
         rep.meta['banner'].append('数据来源 Gerber/Excellon（通用格式）：网络名由几何连通性反推')
     if notes:
         rep.meta['banner'].extend(notes)
+    # 缺口/降级说明单独留一份，给检测台直接用（HTML 报告读的是 banner）
+    rep.meta['notes'] = list(notes)
 
     for f in dfm.run(data, caps, silk):
         rep.add(f)
@@ -141,7 +143,8 @@ def locate(root):
     if gerberish:
         # 传包根目录：层文件可能散在子目录里，由 fromgerber 递归识别
         if drc_p is None:
-            notes.append('未提供 drc.json：本次只有工艺规则，无与原生 DRC 的覆盖对照')
+            notes.append('Gerber 包里没有厂家的 DRC 结果：本次只有工艺规则，'
+                         'DRC 盲区按全部 DFM 项计')
         if silk_p is None:
             notes.append('包里没有顶层丝印 GTO，丝印压焊盘未检查')
         return root, drc_p, silk_p, notes

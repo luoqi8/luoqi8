@@ -98,7 +98,7 @@ footer{color:var(--dim);font-size:11.5px;padding:24px 4px 0;text-align:center}
       <path d="M8 30v6a4 4 0 004 4h24a4 4 0 004-4v-6"/>
     </svg>
     <div class="t1">把数据拖到这里</div>
-    <div class="t2">支持整个目录、或 <code>tools/export.py</code> 导出的那几个文件；也可以直接丢一个 zip</div>
+    <div class="t2">Gerber 压缩包（任何 EDA 导出的都行）、<code>tools/export.py</code> 导出的那几个文件、整个目录，或者它们的 zip</div>
     <div class="pick">
       <button class="btn" id="bf">选择文件</button>
       <button class="btn" id="bd">选择文件夹</button>
@@ -114,7 +114,8 @@ footer{color:var(--dim);font-size:11.5px;padding:24px 4px 0;text-align:center}
       <div class="fld"><label>项目名（可选）</label><input id="name" placeholder="例如 555-BreathLight"></div>
     </div>
     <div class="hint" id="hint">
-      最少只要一个 <code>board_final.json</code> 就能跑几何规则；<em>给上 drc.json 和 GTO 才有覆盖对照与丝印检查</em>。
+      最省事的路子：把厂里/EDA 导出的 <b>Gerber 压缩包</b> 直接丢进来，不装 EDA 也能查。<br>
+      有嘉立创 EDA 的私有导出时给 <code>board_final.json</code> 更准；<em>再加 drc.json 和 GTO 才有覆盖对照与丝印检查</em>。
     </div>
     <div id="run">
       <button class="btn primary" id="go" disabled>开始检测</button>
@@ -272,7 +273,10 @@ function show(j){
   var v = document.getElementById('vtext');
   v.textContent = j.verdict;
   v.className = 'v ' + (c.fail ? 'bad' : (c.warn ? 'mid' : 'ok'));
-  document.getElementById('vsub').textContent = j.project + ' · ' + j.board + ' · 工艺档案 ' + j.profile;
+  // 数据来源要说清楚：Gerber 入口的网络名是几何反推的，用户有权知道自己看的是哪一路
+  var src = (j.source === 'gerber') ? ' · 数据来源 Gerber（网络名由几何反推）' : '';
+  document.getElementById('vsub').textContent =
+    j.project + ' · ' + j.board + ' · 工艺档案 ' + j.profile + src;
   document.getElementById('n_f').textContent = c.fail;
   document.getElementById('n_w').textContent = c.warn;
   document.getElementById('n_b').textContent = j.blind;

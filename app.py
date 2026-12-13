@@ -107,8 +107,9 @@ def run_check(run_dir, files, profile, name):
         'project': rep.project, 'board': rep.board, 'profile': profile,
         'verdict': verdict(rep), 'counts': {'fail': c['fail'], 'warn': c['warn']},
         'blind': blind, 'both': cov['both'],
+        'source': rep.meta.get('source', 'eda'),
         'drc_total': (rep.meta.get('drc') or {}).get('total', 0) or 0,
-        'notes': notes, 'tops': tops,
+        'notes': rep.meta.get('notes') or notes, 'tops': tops,
         'elapsed': round(time.time() - t0, 2),
     }
     with open(os.path.join(run_dir, 'result.json'), 'w', encoding='utf-8') as f:

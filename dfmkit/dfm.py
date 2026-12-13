@@ -169,7 +169,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                    '孔径已经贴着 Ø%.2f 的下限，再缩就违反过孔内径规则了'
                    % (d_mm, d_need, _mil(2 * (nd or 0.0)), C['via_hole_min']))
         F.append(Finding('via_annular_min', '过孔焊环', 'dfm', sev, 'annular',
-                         '焊盘 Ø%s / 孔径 Ø%s mil → 环宽 %.3f mm（建议 ≥%.2f）' % (
+                         '焊盘 Ø%.1f / 孔径 Ø%.1f mil → 环宽 %.3f mm（建议 ≥%.2f）' % (
                              wring['d'], wring['hole'], mr, C['via_annular_rec']),
                          mr, C['via_annular_min'], at=[[wring['x'], wring['y']]],
                          need=nd,
@@ -294,7 +294,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                          '最细 %.1f mil = %.3f mm' % (wmin, mw), mw, C['trace_min'],
                          at=[[(wl[0][0] + wl[1][0]) / 2.0, (wl[0][1] + wl[1][1]) / 2.0]],
                          need=nd,
-                         hint=_hint(nd, '这段（网表 %s，L%d）线宽从 %s mil 加到 %s mil；'
+                         hint=_hint(nd, '这段（网表 %s，L%d）线宽从 %.1f mil 加到 %s mil；'
                                         '线太细蚀刻时容易断，阻抗也会偏'
                                     % (wl[4] or '-', wl[3], wmin, _mil(target))) if bad else ''))
 
