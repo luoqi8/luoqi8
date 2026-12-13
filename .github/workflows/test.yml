@@ -20,8 +20,10 @@ jobs:
         run: python tests/run_cases.py
       - name: 工艺档案自检（20 字段是否齐全）
         run: python -m dfmkit.cli --list-profiles
-      - name: 检测台自检（上传链路：整套 / 仅几何 / zip）
+      - name: 检测台自检（上传链路：整套 / 仅几何 / zip / Gerber 包）
         run: python tests/run_ui.py
+      - name: 交叉验证（Gerber 通用入口 vs EDA 导出，12 条规则应逐条一致）
+        run: python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3

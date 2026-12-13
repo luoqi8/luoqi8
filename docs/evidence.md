@@ -258,7 +258,67 @@ python tools/bench.py --naive     # --naive 用同一份代码跑全遍历对照
 
 ---
 
-## 9. 这些证据**不能**证明什么
+## 9. 两条独立数据链的对撞（Gerber 通用入口）
+
+前面所有结论都建立在"从嘉立创 EDA 导出 JSON"这条路上。为了让工具在别的 EDA 上也能用，
+又写了一条**完全独立**的链：自己解析 RS-274X / Excellon（`dfmkit/gerber.py`），
+自己从几何反推网络（`dfmkit/fromgerber.py`）。两条链不共享一行代码。
+
+于是有个罕见的便宜可占：**拿同一块板，两条链各算一遍，逐条对撞。**
+
+```
+$ python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
+
+[规模]
+焊盘      101 vs 101   一致
+过孔       52 vs  52   一致
+板框  41.91×34.29 vs 41.91×34.29   一致
+
+[规则判定] 12/12 条规则结论一致
+edge_copper      fail -0.1524   vs  fail -0.1524
+mask_bridge      fail  0.0686   vs  fail  0.0692     ← 差 0.6 μm
+npth_void_min    warn  0.2464   vs  warn  0.2464
+pad_trace        info  0.1808   vs  info  0.1796     ← 差 1.2 μm
+slot_width       fail  0.4000   vs  fail  0.4001
+tht_annular_min  info  0.3001   vs  info  0.3000
+trace_width      fail  0.0762   vs  fail  0.0762
+via_annular_min  fail  0.0762   vs  fail  0.0762
+via_hole_gap     info  0.9009   vs  info  0.8990
+via_hole_min     fail  0.1981   vs  fail  0.2000
+```
+
+11 条有数值的规则，**全部落在 2 μm 以内**（最大 1.9 μm，出现在 `via_hole_gap`；
+`mask_bridge` 差 0.6 μm、`pad_trace` 差 1.2 μm）。这既证明 Gerber 解析没写错，
+也证明规则层不认识数据来源——第 12 条 `silk_on_pad` 是布尔判定，两边都报 fail，没有数值可比。
+
+对撞过程中挖出三个**只看单条链永远发现不了**的 bug：
+
+**bug 1：钢网层被当成阻焊层。** 嘉立创导出的 `Gerber_TopPasteMaskLayer.GTP` 文件名里含
+`Top...Mask`，字母序又排在 `TopSolderMask` 前面，层识别按关键字匹配就把它当成了 `top_mask`。
+钢网开窗 = 焊盘原尺寸，阻焊开窗 = 焊盘 + 扩展量，两者混用会让阻焊桥整体算小
+（当时算出的最差桥是 0.167 mm，实际 0.069 mm）。修法：`paste` 单独识别、不参与任何规则。
+
+**bug 2：网络反推不看层，整块板并成一坨。** 最初只判"端点坐标是否重合"，于是顶层走线和
+底层走线在换层位置撞在同一个坐标就算连通，一道并查集跑完，VBUS + GND + CC1 + VBAT +
+THR + DIS 全成了一组（51 个焊盘 / 101 个）。组太大又触发"网络不可信"兜底，同网过滤失效，
+`pad_trace` 报出 **1.6 mil** 的假违规（真实是 7.1 mil）。修法：层不同就是不同的铜，
+除非中间有通孔（`layer=12` 的焊盘或过孔）。修完之后网络分组干净了
+（每个组只对应一个真实网络），`pad_trace` 从 0.0406 回到 0.1796，与 EDA 侧 0.1808 对上。
+
+**bug 3：同一个输入，换个入口结论不一样。** `run.py --gerber x.zip` 报 FAIL 6，
+检测台上传同一个 zip 报 FAIL 7。原因是丝印层自动发现只扫目录，zip 包解到临时目录里扫不到，
+`丝印压焊盘` 这条规则被静默跳过。修法：解析时就把丝印路径放进 data，调用方直接用；
+同时把"包里没有铜层但恰好有一个 zip"也认作包（用户下载的 zip 外面常套一层文件夹）。
+
+现在 `tests/run_ui.py` 的第四条链路就是 Gerber 包，期望值写死为 `FAIL 7 / WARN 1`——
+和"整套数据"一模一样。**两条链、两个入口，同一个结论。**
+
+网络反推的已知代价（没藏）：只通过铺铜相连的网络反推不出来，会被拆成几个小网络。
+这只会让同网过滤更保守（更容易报、不是更容易漏），报告里也会注明"需人工确认"。
+
+---
+
+## 10. 这些证据**不能**证明什么
 
 - **不能证明嘉立创一定拒单。** 阻焊桥 < 3 mil 工厂会开通窗、丝印压焊盘工厂会裁丝印，
   这些都是「能做但成品和你画的不一样」，属于需求沟通问题，不是必然报废。

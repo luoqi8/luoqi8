@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """检测台自检：不用起 HTTP，直接跑上传后的那条处理链。
 
-覆盖三种输入形态：
+覆盖四种输入形态：
   1. 整套数据（几何 + DRC + GTO）→ 全套检查
   2. 只有 board_final.json        → 降级 + 缺口提示
   3. zip 包                       → 解包后与 1 等价
+  4. 只给 Gerber 包                → 走通用入口（不依赖任何 EDA 私有导出）
 
     python tests/run_ui.py
 """
@@ -18,10 +19,12 @@ import app as server
 CASE = os.path.join(ROOT, 'cases', 'case3')
 
 
-def collect(root):
+def collect(root, skip_zip=True):
     out = []
     for d, _, fs in os.walk(root):
         for f in fs:
+            if skip_zip and f.lower().endswith('.zip'):
+                continue          # 别把 Gerber 压缩包塞进"整套数据"里
             p = os.path.join(d, f)
             out.append((os.path.relpath(p, root).replace('\\', '/'), open(p, 'rb').read()))
     return out
@@ -93,10 +96,30 @@ def main():
         for m in f3:
             print('   - ' + m)
 
-    print('\n%-10s %6s %5s %5s %8s  %s' % ('输入', '文件数', 'FAIL', 'WARN', 'DRC盲区', '结果'))
-    print('-' * 50)
+    # Gerber 通用入口：只用导出的 Gerber/Excellon，不碰任何 EDA 私有字段。
+    # 期望与"整套数据"完全一致（fail 7 / warn 1）：两条独立数据路径给同一个结论，
+    # 才是"不依赖某家 EDA 的私有导出"最有说服力的证明。DRC 盲区会多 3 项，
+    # 因为 Gerber 里没有厂家的 DRC 结果，这 3 条只能由 DFM 自己兜。
+    gz = os.path.join(CASE, 'gerber', 'Gerber.zip')
+    if not os.path.exists(gz):
+        # 不许静默跳过：Gerber 入口是核心能力，夹具没了就等于不测了
+        f4 = ['缺少夹具 %s' % os.path.relpath(gz, ROOT)]
+        rows.append(('Gerber 包', 0, 0, 0, 0, 'FAIL'))
+    else:
+        r4, f4 = check('gerber', [('Gerber.zip', open(gz, 'rb').read())],
+                       {'counts': {'fail': 7, 'warn': 1}})
+        rows.append(('Gerber 包', 1, r4['counts']['fail'], r4['counts']['warn'], r4['blind'],
+                     'PASS' if not f4 else 'FAIL'))
+    if f4:
+        ok = False
+        print('[Gerber 包] 不通过：')
+        for m in f4:
+            print('   - ' + m)
+
+    print('\n%-11s %6s %5s %5s %8s  %s' % ('输入', '文件数', 'FAIL', 'WARN', 'DRC盲区', '结果'))
+    print('-' * 52)
     for r in rows:
-        print('%-10s %6d %5d %5d %8d  %s' % r)
+        print('%-11s %6d %5d %5d %8d  %s' % r)
     print()
     print('全部通过' if ok else '存在失败项')
     return 0 if ok else 1

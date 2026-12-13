@@ -39,6 +39,7 @@ def main(argv=None):
     ap.add_argument('--out', default='out', help='输出目录（默认 out/）')
     ap.add_argument('--case', help='直接跑仓库自带案例（case1/case2/case3）')
     ap.add_argument('--dir', help='已有几何数据目录')
+    ap.add_argument('--gerber', help='Gerber/Excellon 包（zip 或目录），任何 EDA 导出的都行')
     ap.add_argument('--drc', help='已有 DRC JSON')
     ap.add_argument('--silk', help='已有丝印 GTO')
     ap.add_argument('--name', help='报告里的工程名')
@@ -66,6 +67,10 @@ def main(argv=None):
         gdir, drc_path, silk = a.dir, a.drc, a.silk
         name = a.name or os.path.basename(os.path.dirname(os.path.abspath(a.dir))) or 'project'
         print('[1/3] 使用已有几何数据 %s' % a.dir)
+    elif a.gerber:
+        gdir, drc_path, silk = a.gerber, a.drc, a.silk
+        name = a.name or os.path.splitext(os.path.basename(os.path.abspath(a.gerber)))[0] or 'gerber'
+        print('[1/3] 读取 Gerber 包 %s' % a.gerber)
     elif a.project:
         print('[1/3] 从 EDA 工程导出 …')
         gdir = os.path.join(out, 'geometry')
@@ -74,20 +79,26 @@ def main(argv=None):
         name = a.name or os.path.splitext(os.path.basename(os.path.abspath(a.project)))[0]
         export_from_eda(a.project, out, [x for x in a.export_args.split() if x])
     else:
-        ap.error('需要 --project / --dir / --case 三者之一')
+        ap.error('需要 --project / --dir / --gerber / --case 四者之一')
 
     # --- 2. 分析 ---
     print('[2/3] 检查 …')
-    for p in (os.path.join(gdir, 'board_final.json'), drc_path):
-        if p and not os.path.exists(p):
-            sys.exit('缺文件 %s' % p)
+    if a.gerber:
+        # Gerber 包里没有 board_final.json，只校验包本身存在
+        if not os.path.exists(a.gerber):
+            sys.exit('Gerber 包不存在：%s' % a.gerber)
+    else:
+        for p in (os.path.join(gdir, 'board_final.json'), drc_path):
+            if p and not os.path.exists(p):
+                sys.exit('缺文件 %s' % p)
     rep, data = analyse(gdir, drc_path, silk if silk and os.path.exists(silk) else None,
                         name, a.profile)
 
     # --- 3. 出报告 ---
     print('[3/3] 出报告 …')
-    cmd = 'python run.py --case %s' % a.case if a.case else \
-        'python -m dfmkit.cli --dir %s --drc %s' % (gdir, drc_path)
+    cmd = 'python run.py --case %s' % a.case if a.case else (
+        'python run.py --gerber %s' % a.gerber if a.gerber
+        else 'python -m dfmkit.cli --dir %s --drc %s' % (gdir, drc_path))
     files = {
         'report.html': render.html(rep, data, silk_name=os.path.basename(silk) if silk else None,
                                    command=cmd),

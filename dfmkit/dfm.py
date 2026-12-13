@@ -71,6 +71,13 @@ def _mm(v):
     return v * geom.MIL
 
 
+def _ref(p):
+    """焊盘引用：有元件位号就写 J1.4，只有编号就写 P54（Gerber 里没有位号）。"""
+    d = (p.get('d') or '').strip()
+    n = p.get('num') or ''
+    return ('%s.%s' % (d, n)) if d else str(n)
+
+
 def _mil(v_mm):
     """mm → mil 的短格式：接近整数就不带小数（'12' 比 '12.0' 好读）。"""
     v = v_mm / geom.MIL
@@ -110,6 +117,15 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     lines = data['lines']
     out = data['out']
     grid = _PadGrid(pads, cell=100.0)     # 只做邻域预筛，判定仍走精确几何
+
+    # 网络组的可信度。EDA 私有导出带真网络名，可以直接信；Gerber 里没有网络名，
+    # 只能靠几何连通性反推，密集区会把两个网络误并成一组。某组占焊盘数过多
+    # （超过 30%），就认为反推不可靠：这时**不能**拿它当"同网"跳过检查，
+    # 否则整条规则会被静默跳过——实测出现过 pad_trace 一个结果都不产出。
+    import collections as _col
+    _cnt = _col.Counter(p.get('net') for p in pads if p.get('net'))
+    _cap = max(6, len(pads) * 3 // 10)
+    weak_nets = {k for k, v in _cnt.items() if v > _cap}
 
     # --- 过孔孔径 ---
     if vias:
@@ -190,13 +206,13 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         d_mm, hole_mm = _mm(geom.pad_d(wp)), _mm(geom.hole_dim(wp['hole']))
         hole_ok = d_mm - 2 * target
         F.append(Finding('tht_annular_min', '插件孔焊环', 'dfm', sev, 'annular',
-                         '%d 个插件孔，最小环宽 %.3f mm（%s.%s）' % (len(tht), mr, wp.get('d', '?'), wp['num']),
+                         '%d 个插件孔，最小环宽 %.3f mm（%s）' % (len(tht), mr, _ref(wp)),
                          mr, C['tht_annular_min'],
-                         '%s.%s' % (wp.get('d', '?'), wp['num']), at=[[wp['x'], wp['y']]],
+                         _ref(wp), at=[[wp['x'], wp['y']]],
                          need=nd,
-                         hint=_hint(nd, '%s.%s 焊盘 Ø%.3f → Ø%.3f mm（+%s mil），或把插件孔从 Ø%.3f 缩到 Ø%.3f mm；'
+                         hint=_hint(nd, '%s 焊盘 Ø%.3f → Ø%.3f mm（+%s mil），或把插件孔从 Ø%.3f 缩到 Ø%.3f mm；'
                                         '注意插件孔要能插进元件引脚'
-                                    % (wp.get('d', '?'), wp['num'], d_mm, d_mm + 2 * (nd or 0.0), _mil(2 * (nd or 0.0)),
+                                    % (_ref(wp), d_mm, d_mm + 2 * (nd or 0.0), _mil(2 * (nd or 0.0)),
                                        hole_mm, hole_ok)) if bad else ''))
 
     npth = [p for p in pads if p['hole'] and not p.get('metal')]
@@ -226,7 +242,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                     continue
                 dd = geom.pad_pt_dist(q, p['x'], p['y']) - r
                 if dd < worst[0]:
-                    worst = (dd, p, '焊盘 %s.%s' % (q.get('d', '?'), q['num']))
+                    worst = (dd, p, '焊盘 %s' % _ref(q))
         mv = _mm(worst[0])
         sev = 'fail' if mv < C['npth_void_min'] else ('warn' if mv < C['npth_void_rec'] else 'info')
         bad = sev in ('fail', 'warn')
@@ -258,11 +274,11 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         F.append(Finding('slot_width', '槽孔槽宽', 'dfm', sev, 'slot',
                          '%d 个槽孔，最窄 %.3f mm（%s）%s' % (len(slots), mw, '有铜' if wp.get('metal') else '无铜',
                                                         '，正好卡在极限、无余量' if abs(mw - cap) < C['limit_epsilon'] else ''),
-                         mw, cap, '%s.%s' % (wp.get('d', '?'), wp['num']), at=[[wp['x'], wp['y']]],
+                         mw, cap, _ref(wp), at=[[wp['x'], wp['y']]],
                          need=nd,
-                         hint=_hint(nd, '%s.%s 的%s槽从 %.3f 加宽到 %.2f mm（%s mil）；'
+                         hint=_hint(nd, '%s 的%s槽从 %.3f 加宽到 %.2f mm（%s mil）；'
                                         '槽宽不够时铣刀走不进去，厂里会按最小刀径硬铣、槽会变形'
-                                    % (wp.get('d', '?'), wp['num'], '有铜' if wp.get('metal') else '无铜',
+                                    % (_ref(wp), '有铜' if wp.get('metal') else '无铜',
                                        mw, target, _mil(target))) if bad else ''))
 
     # --- 导线宽度 ---
@@ -275,7 +291,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         target = _target(sev, C['trace_min'], C['trace_rec'])
         nd = target - mw if bad else None
         F.append(Finding('trace_width', '导线宽度', 'dfm', sev, 'trace',
-                         '最细 %s mil = %.3f mm' % (wmin, mw), mw, C['trace_min'],
+                         '最细 %.1f mil = %.3f mm' % (wmin, mw), mw, C['trace_min'],
                          at=[[(wl[0][0] + wl[1][0]) / 2.0, (wl[0][1] + wl[1][1]) / 2.0]],
                          need=nd,
                          hint=_hint(nd, '这段（网表 %s，L%d）线宽从 %s mil 加到 %s mil；'
@@ -292,7 +308,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     for p in pads:
         dd = min(p['x'] - bx0, bx1 - p['x'], p['y'] - by0, by1 - p['y']) - geom.pad_dims(p)[0] / 2
         if dd < best[0]:
-            best = (dd, '焊盘 %s.%s' % (p.get('d', '?'), p['num']), [p['x'], p['y']])
+            best = (dd, '焊盘 %s' % _ref(p), [p['x'], p['y']])
     me = _mm(best[0])
     sev = 'fail' if me < C['edge_cnc'] else ('warn' if me < C['edge_vcut'] else 'info')
     bad = sev in ('fail', 'warn')
@@ -315,11 +331,17 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     worst = (1e9, None, None)
     r = 200.0
     for _round in range(5):
+        prev = worst[0]
         for (a, b, w, lay, net) in lines:
             x0, x1 = (a[0], b[0]) if a[0] <= b[0] else (b[0], a[0])
             y0, y1 = (a[1], b[1]) if a[1] <= b[1] else (b[1], a[1])
             for p in grid.near(x0 - r, y0 - r, x1 + r, y1 + r):
-                if net and net == p.get('net'):
+                if net and net == p.get('net') and net not in weak_nets:
+                    continue
+                if (not net or net in weak_nets) and geom.pad_seg_dist(p, a, b) - w / 2.0 <= 0.5:
+                    # 网络信息不可用时，退一步：这条线的铜碰到/穿过焊盘的铜，就当它是出线。
+                    # （"线压到别的网络的焊盘"属于短路，是 DRC 的活，不该由间距规则报。）
+                    # 只看端点不够：Gerber 里走线常从焊盘中心画出去，端点未必在焊盘内。
                     continue
                 if geom.nearest_side(p) not in (12, lay):
                     continue
@@ -328,19 +350,25 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                     worst = (dd, p, net)
         if worst[0] < r:          # 已保证是全局最小
             break
+        if worst[0] >= prev:
+            # 这一轮一个候选都没进来（或没更小）。放大搜索框只会让候选更多、
+            # 但同网过滤与距离无关，结果不会变——继续放大就是纯粹的浪费：
+            # 第 4 轮的框要覆盖 257×257 个格子，实测能把 0.5 秒拖成 3 分钟。
+            break
         r *= 4
     if worst[1]:
         mp = _mm(worst[0])
         sev = 'fail' if mp < C['pad_trace_min'] else 'info'
         bad = sev in ('fail', 'warn')
         nd = C['pad_trace_min'] - mp if bad else None
+        caveat = '（网络为几何推断，可能把同网走线算进来，需人工确认）' if weak_nets else ''
         F.append(Finding('pad_trace', '焊盘边到线边', 'dfm', sev, 'pad_trace',
-                         '最小 %.3f mm @ %s.%s ↔ %s' % (mp, worst[1].get('d', '?'), worst[1]['num'], worst[2]),
+                         '最小 %.3f mm @ %s ↔ %s%s' % (mp, _ref(worst[1]), worst[2], caveat),
                          mp, C['pad_trace_min'], at=[[worst[1]['x'], worst[1]['y']]],
                          need=nd,
-                         hint=_hint(nd, '%s.%s 与其附近的走线（%s）之间再让开 %s mil：'
+                         hint=_hint(nd, '%s 与其附近的走线（%s）之间再让开 %s mil：'
                                         '挪走线、缩焊盘、或把走线改到内层都行'
-                                    % (worst[1].get('d', '?'), worst[1]['num'], worst[2], _mil(nd))) if bad else ''))
+                                    % (_ref(worst[1]), worst[2], _mil(nd))) if bad else ''))
 
     # --- 阻焊桥 ---
     if len(pads) > 1:
@@ -365,7 +393,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         sev = 'fail' if mg < C['mask_bridge_hard'] else ('warn' if mg < C['mask_bridge_min'] else 'info')
         bad = sev in ('fail', 'warn')
         nd = C['mask_bridge_min'] - mg if bad else None
-        pair = '%s.%s ↔ %s.%s' % (pa.get('d', '?'), pa['num'], pb.get('d', '?'), pb['num'])
+        pair = '%s ↔ %s' % (_ref(pa), _ref(pb))
         F.append(Finding('mask_bridge', '阻焊桥宽度', 'dfm', sev, 'mask',
                          '%s 开窗间隙 %.3f mm%s' % (pair, mg,
                              '（<3mil 工厂会开通窗，无桥）' if mg < C['mask_bridge_hard'] else ''),
@@ -408,7 +436,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                     qx, qy = max(abs(lx) - hw, 0.0), max(abs(ly) - hh, 0.0)
                     if math.hypot(qx, qy) < r:
                         # Gerber 坐标是 mm，内部统一 mil
-                        hits['%s.%s' % (p.get('d', '?'), p['num'])] = (round(a[0] * geom.MM, 2),
+                        hits[_ref(p)] = (round(a[0] * geom.MM, 2),
                                                                      round(a[1] * geom.MM, 2))
                         break
         names = sorted(hits)

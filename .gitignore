@@ -7,6 +7,8 @@ out/
 export_test/
 tmp/
 *.zip
+# 例外：交叉验证用的 Gerber 包是测试夹具，必须进仓库，否则 CI 里 Gerber 入口等于没测
+!cases/**/*.zip
 
 # 编辑器
 .vscode/

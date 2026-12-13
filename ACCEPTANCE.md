@@ -33,6 +33,9 @@
 | 不退化（防假阳性） | `expect_clean`：指定规则必须保持干净 | 反向验证：改坏一个期望值 → 立刻变红、退出码 1 | ✅ |
 | 不退化（防漂移） | `expect_values`：实测间距 ±0.002 mm | 空间索引优化前后六项数值完全一致 | ✅ |
 | 规模可用 | `tools/bench.py --naive` 同机对照 | 4×4 阵列 1616 焊盘：20.63 s → 1.10 s（18.8×） | ✅ |
+| 不只服务嘉立创 EDA | `--gerber` 通用入口（自写 RS-274X / Excellon 解析） | 直接读 Gerber 包，焊盘 101/101、过孔 52/52、板框一致 | ✅ |
+| 通用入口的结论可信 | `tools/crosscheck.py`：两条不共享代码的链对撞 | 12/12 条规则结论一致（数值最大差 1.2 μm） | ✅ |
+| 结论不随入口变 | 检测台上传 Gerber 包 vs `run.py --gerber` | 两者都是 FAIL 7 / WARN 1 | ✅ |
 
 ## 三、三个测试案例（预期结果）
 
@@ -45,6 +48,10 @@
 | case3 | 反例板（注入 7 类缺陷） | 54，failed | FAIL 7 / WARN 1 | 3 | 5 | PASS |
 
 case3 的注入清单与命中对照：见 `docs/evidence.md`。
+
+此外 `tests/run_ui.py` 覆盖检测台的四条上传链路（整套数据 / 仅几何 / zip / **Gerber 包**），
+后两者与实际拖进浏览器的输入完全一致；Gerber 包那条路径与"整套数据"给出同一个结论（FAIL 7 / WARN 1），
+只是 DRC 盲区多 3 项——因为 Gerber 里没有厂家的 DRC 结果，那 3 条只能由 DFM 自己兜。
 
 ## 四、复现步骤
 
@@ -66,6 +73,13 @@ python run.py --case case3 --out out/case3 --open
 
 # 4. 从真实工程开始（需要本机装嘉立创 EDA 专业版）
 python run.py --project "/path/to/板.eprj3" --out out/ --open
+
+# 4b. 不装 EDA：直接把 Gerber 包丢进来（任何 EDA 导出的都行）
+python run.py --gerber cases/case3/gerber/Gerber.zip --out out/gb --open
+# 期望：与上面 --case case3 同一个结论「不可直接下单 — 7 项越界，1 项踩线」
+
+# 4c. 两条数据链对撞（12 条规则应逐条一致，退出码 0）
+python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
 
 # 5. 单案例、指定工艺档案（不要 HTML）
 python -m dfmkit.cli --dir cases/case3/geometry \

@@ -78,6 +78,12 @@
 2. **覆盖对照靠类别映射**：`drc.py` 把 DRC 的规则名 + 对象类型翻译成同一个 `category`，`merge.py` 再按类别判断"这条 DRC 也报了"，重复项降级为 INFO 并标注，不重复计 FAIL。**盲区数量是算出来的，不是写出来的。**
 3. **工艺阈值全部外置**：`dfmkit/profiles/*.json`，代码里没有任何工艺数值。换厂商、换层数只换档案，缺字段直接拒绝运行（不兜底，避免默认值悄悄造成误判）。
 
+还有个决定不好意思叫"设计"，是**界面上没画出来但确实存在**的：
+
+4. **规则层不认识数据来源**。`dfm.run()` 只吃 `{pads, vias, lines, out}` 这个内部结构。所以同一套 12 条规则
+   既能吃 EDA 私有导出，也能吃 **Gerber 反推**出来的数据（`gerber.py` + `fromgerber.py`，两条链不共享一行代码）。
+   换 EDA 不用改规则，验证方式是拿两条链对撞（`tools/crosscheck.py`）。
+
 ### 引擎之外：编排层、呈现层、交互层
 
 上面那张图只是**引擎**。`dfmkit` 本身不产出可视化，也不负责去 EDA 取数。要让它是"一个系统"还差三层：
@@ -118,6 +124,7 @@ python app.py            # 起在 http://127.0.0.1:8000，自动开浏览器
 |---|---|
 | 整个目录（`tools/export.py` 的产物，或 `cases/case3` 这样的目录） | 全套检查：几何 + DRC 合并 + 丝印 |
 | 一个 zip（同上内容的压缩包） | 同上，服务端解包 |
+| **Gerber 压缩包**（任何 EDA 导出的 `.gtl/.gbl/.gts/.gko/.drl`） | 走通用入口，不需要 EDA、不需要 `board_final.json` |
 | 只有 `board_final.json` | 降级：只跑几何规则，报告头部明确写"缺 drc.json / GTO" |
 
 也可以选单个文件、或按「选择文件夹」整目录上传。工艺档案在页面上切换，测完的结果能通过
@@ -146,6 +153,49 @@ DRC 盲区明细：过孔焊环、无铜孔周围掏铜、槽孔槽宽、阻焊�
 
 结论：不可直接下单 — 7 项越界，1 项踩线
 ```
+
+### 任何 EDA 都能用：直接喂 Gerber
+
+上面两条路都要有嘉立创 EDA。但板厂真正拿到的是 Gerber，所以还有第三条路：
+
+```bash
+# 立创/嘉立创/KiCad/Altium 导出的 Gerber 压缩包，直接丢进来
+python run.py --gerber cases/case3/gerber/Gerber.zip --out out/gb --open
+```
+
+把 zip 拖进检测台也一样。**不装 EDA、不需要 `board_final.json`、不需要重新导出**。
+
+解析器是自己写的（`dfmkit/gerber.py`，零依赖）：RS-274X 的 `%FSLAX46Y46%` 格式声明、
+`%ADD` 光圈、`%AM` 宏（按 primitive 求包围盒，认 `$1/$2` 与 `0-$3` 表达式）、
+D01/D02/D03、G02/G03 圆弧（按 10° 细分）、G36/G37 区域、`%LPC` 负片；Excellon 的
+公/英制与小数位判定、`G85` 槽孔（槽长 = 两端距离 + 刀径，角度另存）。
+
+难得的地方在于 **Gerber 里没有网络名**：
+
+| Gerber 里没有的 | 怎么补 |
+|---|---|
+| 网络名 | 几何连通性并查集：走线端点落进焊盘、端点重合、同位置孔盘 |
+| 位号 | 拿不到，退化成 `P54` 这样按序号编号 |
+| 阻焊开窗扩展量 | 开窗比焊盘大就反推；开窗与焊盘等大（有的包根本不画扩展）就按板级默认补，并在报告里注明"结果偏保守" |
+
+网络判定**必须带层**。这条是踩出来的：只看 XY，顶层走线和底层走线在换层位置端点撞在一起
+就当连通，一块 101 焊盘的板被并成"51 个焊盘一组"（实际是 VBUS+GND+CC1+VBAT+THR+DIS 全糊在一起），
+同网过滤随之失效，`焊盘边到线边` 报出 1.6 mil 的假违规。层不同就是不同的铜，除非中间有通孔。
+
+两条路径互不共享代码，于是可以拿来互相验：
+
+```bash
+$ python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
+
+[规模]  焊盘 101 vs 101 · 过孔 52 vs 52 · 板框 41.91×34.29 vs 41.91×34.29    全一致
+[规则]  12/12 条规则两路径结论一致
+  mask_bridge   fail 0.0686  vs  fail 0.0692     差 0.6 μm
+  pad_trace     info 0.1808  vs  info 0.1796     差 1.2 μm
+  via_hole_min  fail 0.1981  vs  fail 0.2000
+```
+
+12 条规则、101 个焊盘、52 个过孔，两条独立实现给出同一份结论：这既证明 Gerber 解析没写错，
+也证明这套检查**不依赖某家 EDA 的私有字段**——换个 EDA 画的板，结论一样站得住。
 
 ### 拆开用
 
@@ -278,6 +328,10 @@ python tools/export.py --project "/path/to/工程.eprj3" --out ./out
 
 导出细节见 `tools/README.md`。**三个案例的原始数据都在 `cases/` 里，不装 EDA 也能直接复跑测试。**
 
+这不是唯一的路。**只要有 Gerber，不导出 JSON 也能查**（见 §3「任何 EDA 都能用」）——
+`--gerber` 走的是另一条独立实现的解析链（`dfmkit/gerber.py` + `dfmkit/fromgerber.py`），
+和上面这套 CLI 导出没有任何共用代码。两条路互相验，`tools/crosscheck.py` 的结论是 12 条规则逐条一致。
+
 导出侧已验证可复现：用 `tools/` 重新导出 `DFM-BadCase`，得到 97 焊盘 / 229 走线 / 52 过孔 /
 101 开窗 / 54 条 DRC 违规，与 `cases/case3/` 逐项一致，分析结论也逐条对齐。
 
@@ -290,6 +344,9 @@ python tools/export.py --project "/path/to/工程.eprj3" --out ./out
 - 阻焊桥按"焊盘开窗间隙"近似，未考虑异形焊盘与开窗联通的复杂情形。
 - 未覆盖：Mark 点、钢网开窗、拼板间距、孔铜厚、板厚孔径比。
 - 几何距离用胶囊/矩形近似椭圆焊盘；早期版本把椭圆当方角，曾导致 1.3 mil 的假阳性（见 `docs/evidence.md`）。
+- 走 Gerber 入口时网络名是**几何反推**的：靠铺铜连通的网络（比如只通过顶层大片 GND 相连的焊盘）
+  反推不出来，会被拆成几个小网络。这只会让同网过滤更保守（更容易报而不是更容易漏），
+  代价是个别同网走线会被算进"焊盘边到线边"。报告里会写明"网络为几何推断，需人工确认"。
 
 ---
 
@@ -309,11 +366,13 @@ dfmkit/          核心包
   render.py      单文件 HTML 报告（俯视图 + 定位）
   uipage.py      检测台页面（内联 CSS/JS）
   gparse.py      RS-274X 子集解析（取丝印）
+  gerber.py      Gerber/Excellon 解析 + 包识别（通用入口，任何 EDA 都出得来）
+  fromgerber.py  Gerber 包 → 与 EDA 导出同构的 data（网络反推、开窗扩展量自适应）
   cli.py         命令行入口
   profiles/      工艺档案（阈值外置，含 _source 溯源）
-cases/           三个案例：几何 JSON + DRC JSON + GTO + expected.json
+cases/           三个案例：几何 JSON + DRC JSON + GTO + Gerber 包 + expected.json
 tests/           回归测试（计数、规则级别、覆盖、盲区下限、出图完整性、防假阳性/防漂移断言）
-tools/           EDA 侧数据导出（5 个 JS + export.py 驱动）+ bench.py 规模基准
+tools/           EDA 侧数据导出（5 个 JS + export.py 驱动）+ bench.py 规模基准 + crosscheck.py 交叉验证
 docs/evidence.md 覆盖对照的证据链（实测数字、假阳性修复、配置对照）
 docs/video.md    演示视频脚本
 MODEL.md         运行期零模型依赖的说明
