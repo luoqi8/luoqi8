@@ -197,6 +197,20 @@ $ python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
 12 条规则、101 个焊盘、52 个过孔，两条独立实现给出同一份结论：这既证明 Gerber 解析没写错，
 也证明这套检查**不依赖某家 EDA 的私有字段**——换个 EDA 画的板，结论一样站得住。
 
+**层怎么认？不看文件名，看文件头。** 厂里给的包常常叫 `Gerber1.gbr`、`a01.gbr`，靠名字猜层最脆。
+所以三种写法都认：
+
+| 来源 | 文件头里的线索 |
+|---|---|
+| X2 属性（KiCad / 新版 Altium） | `%TF.FileFunction,Copper,L1,Top*%`、`Soldermask,Top`、`Legend,Top`、`Profile,NP` |
+| 嘉立创 / 立创 | `G04 Layer: TopSolderMaskLayer*` |
+| Excellon 钻孔 | `;Layer: PTH_Through_Via`、`;TYPE=NON_PLATED` |
+
+文件名只是兜底。`tests/run_naming.py` 就是盯这件事的：同一块板的文件全部改名成
+`a01.gbr…`，然后分别"保留注释"和"删掉注释只留 X2"，三次结果都必须是 FAIL 7 / WARN 1 / 101 焊盘。
+顺手还测第 4 种：包里多一层内层铜时，报告头必须写明"含 1 个内层铜层，本工具只检查外层"——
+4 层板能跑，但不能假装内层也查了。
+
 ### 拆开用
 
 ```bash
@@ -270,8 +284,14 @@ FAIL  DFM  过孔焊环
 | 6×6 | 3636 | — | 3.79 s | — |
 
 ```bash
-python tools/bench.py --naive     # 同一份代码跑两条路径做对照，自己复现
+python tools/bench.py --naive            # 同一份代码跑两条路径做对照，自己复现
+python tools/bench.py --gerber --sizes 1,2,3   # 走 Gerber 入口的数据（线段是碎段，更多）
 ```
+
+走 Gerber 入口时线段数会涨到十几倍（圆弧按 10° 细分、45° 走线是一串 8 mil 短段：
+case3 是 4148 段 vs 折线形态的 229 段），耗时随之线性上升（1×1 约 0.8 s，3×3 阵列 909 焊盘约 9 s，
+同一台机器同一时刻的 EDA 导出路径是 0.1 s / 0.5 s）。试过把同宽共线的相邻段合并，
+实测只能并掉 31/4148——那些碎段本来就是圆弧逼近，不共线，于是回退。**没有偷偷降精度。**
 
 代价是不变量：三个案例的六项实测值优化前后完全一致，且 `cases/*/expected.json` 里的
 `expect_values` / `expect_clean` 会把它当断言锁住——改坏了测试立刻红。
@@ -371,7 +391,8 @@ dfmkit/          核心包
   cli.py         命令行入口
   profiles/      工艺档案（阈值外置，含 _source 溯源）
 cases/           三个案例：几何 JSON + DRC JSON + GTO + Gerber 包 + expected.json
-tests/           回归测试（计数、规则级别、覆盖、盲区下限、出图完整性、防假阳性/防漂移断言）
+tests/           回归测试（计数、规则级别、覆盖、盲区下限、出图完整性、防假阳性/防漂移断言、
+                 层识别鲁棒性 run_naming.py）
 tools/           EDA 侧数据导出（5 个 JS + export.py 驱动）+ bench.py 规模基准 + crosscheck.py 交叉验证
 docs/evidence.md 覆盖对照的证据链（实测数字、假阳性修复、配置对照）
 docs/video.md    演示视频脚本

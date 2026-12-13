@@ -41,9 +41,10 @@ def _shift(obj, dx, dy):
     return o
 
 
-def tile(data, k):
+def tile(base, k):
     """把 data 复制成 k×k 阵列，间距留 200 mil 避免相邻副本贴在板边。"""
-    base = load_data(_CASE)
+    if base is None:
+        base = load_data(_CASE)
     w = base['out'][2] - base['out'][0]
     h = base['out'][3] - base['out'][1]
     gap = 200.0
@@ -85,11 +86,20 @@ def main():
     ap.add_argument('--sizes', default='1,2,3,4,6')
     ap.add_argument('--naive', action='store_true', help='加测全遍历对照组')
     ap.add_argument('--naive-max', type=int, default=4, help='对照组最大边长')
+    ap.add_argument('--gerber', action='store_true',
+                    help='用 Gerber 通用入口的数据做基准（线段是原始短段，数量约 18 倍）')
     a = ap.parse_args()
     sizes = [int(s) for s in a.sizes.split(',') if s.strip()]
 
     pmeta, caps = profiles.load('jlc-2l-1oz')
-    print('配置：%s   机器：%s' % (pmeta.get('name', 'jlc-2l-1oz'), sys.platform))
+    base = None
+    src = 'EDA 导出'
+    if a.gerber:
+        from dfmkit import fromgerber
+        gp = os.path.join(ROOT, 'cases', 'case3', 'gerber', 'Gerber.zip')
+        base, _ = fromgerber.load_package(gp)
+        src = 'Gerber 通用入口'
+    print('配置：%s   数据来源：%s   机器：%s' % (pmeta.get('name', 'jlc-2l-1oz'), src, sys.platform))
     print()
     hdr = '%-6s %7s %7s %9s %9s %8s' % ('阵列', '焊盘', '线段', '全程(s)', '全遍历(s)', '加速比')
     print(hdr)
@@ -97,7 +107,7 @@ def main():
     rows = []
     real_grid = dfm._PadGrid
     for k in sizes:
-        d = tile(None, k)
+        d = tile(base, k)
         t_fast = measure(d, caps)
         t_slow = None
         if a.naive and k <= a.naive_max:

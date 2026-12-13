@@ -196,6 +196,9 @@ def load_package(path, use_bottom=True):
     npth_h = gerber.parse_drill(roles['drill_npth']).holes if 'drill_npth' in roles else []
     if not via_h and not pth_h:
         notes.append('包里没有钻孔文件（.DRL），过孔/插件孔相关规则无法检查')
+    if roles.get('_inner'):
+        notes.append('包里含 %d 个内层铜层：本工具只检查外层（内层的线宽/间距请交给 EDA 的 DRC）'
+                     % roles['_inner'])
 
     # 过孔文件与 PTH 文件常常重复收录同一批过孔，按位置+直径去重；
     # 槽孔（G85）单独拎出来，别混进圆形孔里去匹配

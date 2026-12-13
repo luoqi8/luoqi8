@@ -407,6 +407,72 @@ def classify(name):
     return None
 
 
+def _role_of_function(s):
+    """把"层功能"字符串翻成角色。
+
+    三种写法都要认：
+      · X2 属性   %TF.FileFunction,Copper,L1,Top*%      （KiCad / 新版 Altium）
+      · 注释      G04 Layer: TopSolderMaskLayer*         （嘉立创/立创）
+      · 钻孔注释  ;TYPE=NON_PLATED / ;Layer: PTH_Through_Via （Excellon）
+    内容比文件名可靠：厂里给的包常常叫 Gerber1.gbr、GBR_TOP.gbr 这类没有规律的名字。
+    """
+    s = s.strip().lower()
+    if not s:
+        return None
+    if 'drawing' in s or 'document' in s or 'map' in s:
+        return None                       # 钻孔图/文档层：不是真的孔或铜
+    if 'via' in s and ('pth' in s or 'plated' in s or 'drill' in s):
+        return 'drill_via'
+    if 'npth' in s or 'non-plated' in s or 'nonplated' in s:
+        return 'drill_npth'
+    if 'plated' in s or 'pth' in s or 'drill' in s:
+        return 'drill_pth'
+    if 'paste' in s:
+        return 'paste'
+    if 'soldermask' in s or 'mask' in s:
+        return 'top_mask' if 'top' in s or 'f.' in s else 'bot_mask'
+    if 'silk' in s or 'legend' in s:
+        return 'top_silk' if 'top' in s or 'f.' in s else 'bot_silk'
+    if 'outline' in s or 'profile' in s or 'edge' in s:
+        return 'outline'
+    if 'copper' in s or 'layer' in s or re.search(r'\.cu$', s):
+        if 'top' in s or ',l1,' in s:
+            return 'top_copper'
+        if 'bot' in s:
+            return ('bot_copper' if re.search(r'(,l2,|bottomlayer|bottom)', s)
+                    else 'top_copper')
+        m = re.search(r',l(\d+),inr', s)
+        if m or 'inner' in s or 'inr' in s:
+            return 'inner'
+    return None
+
+
+def sniff_text(head):
+    """从头几 KB 文本判断层功能。判不出来返回 None，由文件名兜底。"""
+    cands = []
+    for pat in (r'%TF\.FileFunction,([^*%]+)\*%',        # X2：最权威
+                r'G04\s+Layer:\s*([^*\r\n]+)',           # 嘉立创 / 立创注释
+                r';\s*Layer\s*[:=]\s*([^\r\n;]+)',       # Excellon 的 ;Layer:
+                r';\s*TYPE\s*[:=]\s*([^\r\n;]+)'):       # Excellon 的 ;TYPE=
+        m = re.search(pat, head, re.I)
+        if m:
+            cands.append(m.group(1))
+    for s in cands:
+        r = _role_of_function(s)
+        if r:
+            return r
+    return None
+
+
+def sniff(path):
+    """读文件头判断这层是什么。判不出来返回 None，由文件名兜底。"""
+    try:
+        with open(path, 'rb') as f:
+            return sniff_text(f.read(4096).decode('utf-8', 'replace'))
+    except (OSError, UnicodeError):
+        return None
+
+
 def read_package(path):
     """读一个 Gerber 包：目录或 zip。返回 {role: 文件路径}（zip 会先解到临时目录）。"""
     import tempfile
@@ -438,11 +504,26 @@ def read_package(path):
     else:
         files = [path]
     roles = {}
+    n_inner = 0
     for f in files:
-        r = classify(f)
+        r = os.path.basename(f).lower()
+        if r.endswith(('.zip', '.txt', '.md', '.json', '.pdf', '.gbrjob')):
+            continue                      # 说明文件/工程描述，不是层
+        r = sniff(f)                      # 先看文件头：名字最不可靠
+        cf = classify(f)
+        if r in (None, 'drill_pth') and cf == 'drill_via':
+            # Excellon 里"过孔孔"和"插件孔"可能都只写 ;TYPE=PLATED，内容分不出来，
+            # 这时以文件名为准（PTH_Through_Via / via.drl）
+            r = 'drill_via'
+        if r is None:
+            r = cf
+        if r == 'inner':
+            n_inner += 1                  # 内层铜：不检查，但要告诉用户
+            continue
         if r and r not in roles:
             roles[r] = f
     roles['_tmp'] = tmp
+    roles['_inner'] = n_inner
     return roles
 
 

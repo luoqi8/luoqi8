@@ -24,6 +24,8 @@ jobs:
         run: python tests/run_ui.py
       - name: 交叉验证（Gerber 通用入口 vs EDA 导出，12 条规则应逐条一致）
         run: python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
+      - name: 层识别鲁棒性（改名 / 只留 X2 属性 / 含内层）
+        run: python tests/run_naming.py
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3
@@ -32,6 +34,8 @@ jobs:
           grep -q 'DRC 盲区' /tmp/out3/report.html
       - name: 规模基准冒烟（1×1，验证 bench 脚本可跑通）
         run: python tools/bench.py --sizes 1 --naive
+      - name: Gerber 入口基准冒烟
+        run: python tools/bench.py --gerber --sizes 1
       - name: 单案例出报告（Markdown 产物应非空）
         run: |
           python -m dfmkit.cli --dir cases/case3/geometry \
