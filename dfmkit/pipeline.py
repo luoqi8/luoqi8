@@ -18,7 +18,7 @@ from .core import Report
 REQUIRED = ('board_final.json',)
 
 
-def analyse(gdir, drc_path=None, silk=None, name='project', profile='jlc-2l-1oz',
+def analyse(gdir, drc_path=None, silk=None, name='project', profile=None,
             caps_override=None, notes=None):
     """返回 (Report, data)。notes 会追加到报告头，用于说明数据缺口。
 
@@ -27,6 +27,10 @@ def analyse(gdir, drc_path=None, silk=None, name='project', profile='jlc-2l-1oz'
       · 否则有 .GTL/.DRL 等 → 走 Gerber 通用入口（任何 EDA 都出得来）
     只找到 Gerber 时，网络名要靠几何连通性反推，阻焊开窗扩展量可能要按默认值补，
     这些都会写进报告头，不假装和私有导出一样精确。
+
+    profile 留空表示"按层数自己挑"：包里有内层就用四层板档案。双层档案的
+    最小过孔 0.30 / 线宽 0.10 / 保桥 0.20 拿去判四层板会一路误报——四层板这三项
+    本来就低一档（0.20 / 0.09 / 0.10）。调用方明确指定了档案就尊重它，不覆盖。
     """
     from . import fromgerber
 
@@ -51,6 +55,14 @@ def analyse(gdir, drc_path=None, silk=None, name='project', profile='jlc-2l-1oz'
             # 结果 run.py --gerber 比检测台上传少报一条"丝印压焊盘"（6 vs 7）。
             silk = data.get('silk_path')
 
+    # 工艺档：调用方指定了就照办；没指定就按层数挑（内层数决定是双层还是多层）
+    n_inner = len(dfm.inner_layers(data))
+    if not profile:
+        profile = 'jlc-4l-1oz' if n_inner else 'jlc-2l-1oz'
+        if n_inner:
+            notes.append('板上有 %d 个内层，工艺档自动按多层板判定'
+                         '（最小过孔/线宽/阻焊桥都换成多层标准）；'
+                         '要按别的工艺判，在下方档案里换' % n_inner)
     pmeta, caps = profiles.load(profile)
     if caps_override:
         caps = dict(caps, **caps_override)

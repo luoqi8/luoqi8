@@ -324,6 +324,12 @@ function show(j){
 
 (function initProfiles(){
   var sel = document.getElementById('prof');
+  // 第一项留空 = 让后台按包里的层数自己挑。四层包用双层档判定会一路误报
+  // （最小过孔 0.30 vs 0.20、线宽 0.10 vs 0.09、保桥 0.20 vs 0.10），
+  // 所以默认不写死档案。
+  var auto = document.createElement('option');
+  auto.value = ''; auto.textContent = '自动（按层数挑：有内层用多层档）';
+  sel.appendChild(auto);
   PROFILES.forEach(function(p, i){
     var o = document.createElement('option');
     o.value = p.id; o.textContent = p.name + '（' + p.id + '）';

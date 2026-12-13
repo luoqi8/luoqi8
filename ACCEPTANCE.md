@@ -37,7 +37,9 @@
 | 通用入口的结论可信 | `tools/crosscheck.py`：两条不共享代码的链对撞 | case3 反例板 12/12 条一致；case1 好板 9/12，3 条差异全部归因（铺铜私有导出不导、短段差异、0.4 μm 浮点） | ✅ |
 | 结论不随入口变 | 检测台上传 Gerber 包 vs `run.py --gerber` | 两者都是 FAIL 7 / WARN 1 | ✅ |
 | 换套命名/换个 EDA 也认得出层 | `tests/run_naming.py`：全部改名、只留 X2 属性、含内层 | 四次判定一致（101 焊盘 / 52 过孔 / 7 FAIL / 1 WARN） | ✅ |
-| 不假装查了没查的东西 | 含内层铜时报告头显式说明 | 「含 1 个内层铜层：本工具只检查外层」 | ✅ |
+| 多层板内层真的查了 | `tests/run_inner.py`：case1 克隆成四层，内层1 注 3 mil 细线、内层2 注贴边线 | 两条规则都 FAIL 且标明「内层1 / 内层2」；焊盘/过孔数不变（101/52，内层 flash 不算焊盘） | ✅ |
+| 不假装查了没查的东西 | 含内层时报告里有「内层检查范围」INFO + 逐层报告头说明 | 明写「已查 线宽/铜到板边」「内层焊盘间距、过孔环宽未检查，交给 EDA 的 DRC」 | ✅ |
+| 工艺档不拿双层标准判多层板 | 有内层时自动切 `jlc-4l-1oz` | 报告头写明自动换档；`run_inner.py` 断言档案 id 为 `jlc-4l-1oz` | ✅ |
 
 ## 三、三个测试案例（预期结果）
 
@@ -86,6 +88,9 @@ python tools/crosscheck.py cases/case1/geometry cases/case1/gerber/Gerber.zip --
 
 # 4d. 层识别鲁棒性（改名 / 只留 X2 / 含内层，四次判定应一致）
 python tests/run_naming.py
+
+# 4e. 多层板内层检查（内层细线、内层铜到板边都要查出来；内层焊盘间距明说不查）
+python tests/run_inner.py
 
 # 5. 单案例、指定工艺档案（不要 HTML）
 python -m dfmkit.cli --dir cases/case3/geometry \

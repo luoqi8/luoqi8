@@ -49,7 +49,7 @@ def rewrite(src_zip, out_dir, mode):
     """把原包改写成另一种命名/标注方式。
 
     mode: 'same'（原样）| 'rename'（只改名）| 'x2'（改名 + 只留 X2 属性）
-          | 'inner'（同 x2，另加一层内层铜，验证"只查外层"会被明确告知）
+          | 'inner'（同 x2，另加一层内层铜，验证 `Copper,L2,Inr` 不会被当成底铜）
     """
     os.makedirs(out_dir, exist_ok=True)
     z = zipfile.ZipFile(src_zip)
@@ -92,7 +92,8 @@ def rewrite(src_zip, out_dir, mode):
 
 
 def analyse(dirpath, tag, want_note=None):
-    rep, data = pipeline.analyse(dirpath, name=tag)
+    # 档案钉死双层：这个测试只验"层认不认得出来"，结论条数不该随层数档位变
+    rep, data = pipeline.analyse(dirpath, name=tag, profile='jlc-2l-1oz')
     c = rep.counts()
     got = {'fail': c['fail'], 'warn': c['warn'],
            'pads': len(data['pads']), 'vias': len(data['vias'])}
@@ -118,7 +119,7 @@ def main():
     for mode, tag, note in (('same', '原包', None),
                             ('rename', '改名', None),
                             ('x2', 'X2', None),
-                            ('inner', '含内层', '内层铜层')):
+                            ('inner', '含内层', '内层1')):
         d = tempfile.mkdtemp(prefix='name-')
         try:
             rewrite(ZIP, d, mode)

@@ -28,6 +28,8 @@ jobs:
         run: python tools/crosscheck.py cases/case1/geometry cases/case1/gerber/Gerber.zip --tolerate=3
       - name: 层识别鲁棒性（改名 / 只留 X2 属性 / 含内层）
         run: python tests/run_naming.py
+      - name: 内层检查（四层板：内层细线/贴边线要查出来，内层焊盘间距要明说不查）
+        run: python tests/run_inner.py
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3

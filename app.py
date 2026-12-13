@@ -86,6 +86,8 @@ def run_check(run_dir, files, profile, name):
     proj = (name or '').strip() or os.path.basename(gdir.rstrip('\\/')) or 'upload'
     rep, data = analyse(gdir, drc_p, silk_p, proj, profile, notes=notes)
 
+    # 档案可能被自动换掉（四层包 → 多层档），显示要用解析后的那个
+    profile = (rep.meta.get('profile') or {}).get('id') or profile
     command = '上传目录 %s · 档案 %s' % (proj, profile)
     html = render.html(rep, data, silk_name=os.path.basename(silk_p) if silk_p else None,
                        command=command)
@@ -225,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
             run_dir = os.path.join(WORKDIR, 'runs', run_id)
             os.makedirs(run_dir, exist_ok=True)
 
-            res = run_check(run_dir, pairs, fields.get('profile') or 'jlc-2l-1oz',
+            res = run_check(run_dir, pairs, fields.get('profile') or None,
                             fields.get('name') or '')
             prune_runs()
             return self._json(200, res)

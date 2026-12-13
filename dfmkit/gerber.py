@@ -389,6 +389,8 @@ _PASTE_PATTERNS = (r'\.gtp$', r'\.gbp$', r'paste')
 _ROLE_PATTERNS = (
     ('top_copper', (r'\.gtl$', r'toplayer', r'top.*copper', r'f\.cu$')),
     ('bot_copper', (r'\.gbl$', r'bottomlayer', r'bot.*copper', r'b\.cu$')),
+    # 内层铜：Altium 用 .G1/.G2，KiCad 用 In1.Cu，嘉立创用 InnerLayer1.GL1
+    ('inner', (r'\.g[1-9]$', r'\.gl[1-9]$', r'inner ?layer', r'in\d+\.cu$')),
     ('top_mask', (r'\.gts$', r'top.*mask', r'f\.mask$', r'f\.soldermask$')),
     ('bot_mask', (r'\.gbs$', r'bot.*mask', r'b\.mask$', r'b\.soldermask$')),
     ('top_silk', (r'\.gto$', r'top.*silk', r'f\.silks$')),
@@ -512,7 +514,7 @@ def read_package(path):
     else:
         files = [path]
     roles = {}
-    n_inner = 0
+    inners = []
     for f in files:
         r = os.path.basename(f).lower()
         if r.endswith(('.zip', '.txt', '.md', '.json', '.pdf', '.gbrjob')):
@@ -526,12 +528,15 @@ def read_package(path):
         if r is None:
             r = cf
         if r == 'inner':
-            n_inner += 1                  # 内层铜：不检查，但要告诉用户
+            inners.append(f)              # 内层铜：单独排队，按层序编号
             continue
         if r and r not in roles:
             roles[r] = f
+    # 内层顺序按文件名排（InnerLayer1/2、In1.Cu/In2.Cu、.G1/.G2 字母序都对）；
+    # 排不出来也无所谓——编号只是给人看的
+    roles['_inners'] = sorted(inners, key=lambda p: os.path.basename(p).lower())
     roles['_tmp'] = tmp
-    roles['_inner'] = n_inner
+    roles['_inner'] = len(inners)
     return roles
 
 
@@ -549,6 +554,8 @@ if __name__ == '__main__':
                 continue
             note = '   ← 钢网，不是阻焊层，不参与规则' if k == 'paste' else ''
             print('  %-12s %s%s' % (k, os.path.basename(v), note))
+        for i, p in enumerate(roles.get('_inners') or []):
+            print('  %-12s %s' % ('内层%d' % (i + 1), os.path.basename(p)))
         print()
         for k, v in sorted(roles.items()):
             if k.startswith('_') or v is None or k == 'paste':

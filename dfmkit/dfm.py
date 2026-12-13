@@ -85,6 +85,33 @@ def _mil(v_mm):
     return ('%d' % r) if abs(v - r) < 0.05 else ('%.1f' % v)
 
 
+def _lay(n):
+    """层号 → 人话。1 顶层 / 2 底层 / 3+ 内层 k。"""
+    return '顶层' if n == 1 else ('底层' if n == 2 else '内层%d' % (n - 2))
+
+
+def inner_layers(data):
+    """板上有哪几个内层，各多少段走线。返回 [{'label','lay','segs'}]。
+
+    两个入口给的信息不一样：
+      · Gerber 入口在 data['inner'] 里登记了层清单（带文件名、铺铜段数）
+      · EDA 私有导出没有层清单，只能从 lines 的 layer 号反推（3 起算内层）
+    归一成同一个形状，报告才不会只认一家——否则 EDA 导出的四层板会被
+    静默当成双层板判，而 Gerber 导出的同一块板会多出一条内层说明。
+    """
+    meta = data.get('inner')
+    if meta:
+        return [{'label': x.get('label') or _lay(x.get('lay') or 3),
+                 'lay': x.get('lay') or 3,
+                 'segs': int(x.get('segs') or 0)} for x in meta]
+    cnt = {}
+    for l in data.get('lines') or []:
+        lay = l[3]
+        if lay > 2:
+            cnt[lay] = cnt.get(lay, 0) + 1
+    return [{'label': _lay(k), 'lay': k, 'segs': v} for k, v in sorted(cnt.items())]
+
+
 def _hint(need_mm, how):
     """改法文本：先量化差距（mm + mil 双单位），再给动作。
 
@@ -236,7 +263,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
             for (a, b, w, lay, net) in lines:
                 dd = geom.seg_pt(p['x'], p['y'], a[0], a[1], b[0], b[1]) - r - w / 2.0
                 if dd < worst[0]:
-                    worst = (dd, p, '走线 %s L%d %.0f mil' % (net or '-', lay, w))
+                    worst = (dd, p, '走线 %s %s %.0f mil' % (net or '-', _lay(lay), w))
             for q in pads:
                 if q is p:
                     continue
@@ -298,9 +325,9 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                          '最细 %.1f mil = %.3f mm' % (wmin, mw), mw, C['trace_min'],
                          at=[[(wl[0][0] + wl[1][0]) / 2.0, (wl[0][1] + wl[1][1]) / 2.0]],
                          need=nd,
-                         hint=_hint(nd, '这段（网表 %s，L%d）线宽从 %.1f mil 加到 %s mil；'
+                         hint=_hint(nd, '这段（网表 %s，%s）线宽从 %.1f mil 加到 %s mil；'
                                         '线太细蚀刻时容易断，阻抗也会偏'
-                                    % (wl[4] or '-', wl[3], wmin, _mil(target))) if bad else ''))
+                                    % (wl[4] or '-', _lay(wl[3]), wmin, _mil(target))) if bad else ''))
 
     # --- 铜到板边 ---
     bx0, by0, bx1, by1 = out
@@ -308,7 +335,8 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     for (a, b, w, lay, net) in lines:
         dd = min(a[0] - bx0, bx1 - a[0], a[1] - by0, by1 - a[1], b[0] - bx0, bx1 - b[0], b[1] - by0, by1 - b[1]) - w / 2.0
         if dd < best[0]:
-            best = (dd, '走线 (%s,%s) %.0f mil' % (round(a[0], 1), round(a[1], 1), w), [a[0], a[1]])
+            best = (dd, '走线 (%s,%s) %s %.0f mil' % (round(a[0], 1), round(a[1], 1), _lay(lay), w),
+                    [a[0], a[1]])
     for p in pads:
         dd = min(p['x'] - bx0, bx1 - p['x'], p['y'] - by0, by1 - p['y']) - geom.pad_dims(p)[0] / 2
         if dd < best[0]:
@@ -337,6 +365,8 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     for _round in range(5):
         prev = worst[0]
         for (a, b, w, lay, net) in lines:
+            if lay > 2:
+                continue      # 内层只查线宽/铜到板边；焊盘间距要内层焊盘几何，交给 EDA 的 DRC
             x0, x1 = (a[0], b[0]) if a[0] <= b[0] else (b[0], a[0])
             y0, y1 = (a[1], b[1]) if a[1] <= b[1] else (b[1], a[1])
             for p in grid.near(x0 - r, y0 - r, x1 + r, y1 + r):
@@ -456,4 +486,20 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                                '不改的后果是这几位位号会被厂里裁掉或印成断字'
                                % ('、'.join(names[:8]) + ('等 %d 处' % len(names) if len(names) > 8 else ''))
                               ) if hits else ''))
+    # --- 内层检查范围（板上有内层才出现） ---
+    # 为什么不是"静默多查几条"，而是一条显式的 INFO：用户必须知道哪些结论出自
+    # 内层、哪些没有。不然"4 层板全绿"会被误读成"内层也没问题"。
+    inner = inner_layers(data)
+    if inner:
+        rows = ['%s %d 段走线' % (x['label'], x['segs']) for x in inner]
+        # "已查/未查"直接写进 detail：md / txt / html 三种报告都只印 detail，
+        # 塞进 evidence 或 where 的话总有一种报告里看不到（where 还会被加上
+        # "位置 … mil" 的前后缀，变成"位置 已查 线宽/铜到板边 mil"）。
+        F.append(Finding('inner_scope', '内层检查范围', 'dfm', 'info', 'inner',
+                         '%d 个内层：%s。已查 线宽、铜到板边；未查 内层焊盘间距、'
+                         '过孔环宽（需要内层焊盘几何，交给 EDA 的 DRC）'
+                         % (len(inner), '、'.join(rows)),
+                         None, None, '',
+                         evidence=['内层铜按「描边算铜、不计线宽」处理，和外层同一套规则'],
+                         count=len(inner)))
     return F

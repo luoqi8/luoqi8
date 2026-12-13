@@ -196,9 +196,8 @@ def load_package(path, use_bottom=True):
     npth_h = gerber.parse_drill(roles['drill_npth']).holes if 'drill_npth' in roles else []
     if not via_h and not pth_h:
         notes.append('包里没有钻孔文件（.DRL），过孔/插件孔相关规则无法检查')
-    if roles.get('_inner'):
-        notes.append('包里含 %d 个内层铜层：本工具只检查外层（内层的线宽/间距请交给 EDA 的 DRC）'
-                     % roles['_inner'])
+    # 内层的"查了什么/没查什么"在解析完内层之后统一写进 notes（见下），
+    # 这里不再单独留一句"只检查外层"——那样会和实际行为对不上。
 
     # 过孔文件与 PTH 文件常常重复收录同一批过孔，按位置+直径去重；
     # 槽孔（G85）单独拎出来，别混进圆形孔里去匹配
@@ -337,6 +336,28 @@ def load_package(path, use_bottom=True):
         if extra:
             notes.append('底层另有 %d 个贴片焊盘，已计入' % extra)
 
+    # ---- 内层铜 ----
+    # 内层只做"跟焊盘无关"的两件事：线宽、铜到板边（还有铺铜量）。原因是内层
+    # 焊盘/过孔环的几何我们没有可靠来源——Gerber 内层上的 flash 是过孔环，
+    # 但环宽是否达标取决于设计意图（有些是 anti-pad）。所以内层间距交给 EDA 的 DRC，
+    # 报告里用一条 INFO 明确写出"查了什么、没查什么"，不假装全查过。
+    inner_meta = []
+    for i, p in enumerate(roles.get('_inners') or []):
+        lay = 3 + i
+        L = gerber.parse_gerber(p)
+        il, ip = _collect_lines(L, lay)
+        lines += il
+        pour += ip
+        inner_meta.append({'label': '内层%d' % (i + 1),
+                           'name': os.path.basename(p),
+                           'lay': lay,
+                           'segs': len(il),
+                           'pours': len(ip),
+                           'regions': len(L.regions)})
+        notes.append('内层%d（%s）：走线 %d 段%s；参与 线宽 / 铜到板边 检查'
+                     % (i + 1, os.path.basename(p), len(il),
+                        '，铺铜描边 %d 段（算铜，不计线宽）' % len(ip) if ip else ''))
+
     # ---- 开窗扩展量 ----
     # 一个开窗只认一个焊盘（就近匹配），否则密集区一个大开窗会被好几个焊盘共用。
     #
@@ -407,6 +428,8 @@ def load_package(path, use_bottom=True):
         'source': 'gerber',
         # 铺铜轮廓描边（闭合环）。是铜，但不是走线：只用来把描边排除在"最细线宽"之外
         'pour_segs': pour,
+        # 内层清单（每层：label/name/lay/segs/pours）。规则层据此报"内层检查范围"
+        'inner': inner_meta,
         # 包里自带的顶层丝印，调用方不用再去猜文件名（zip 包在临时目录里）
         'silk_path': roles.get('top_silk'),
     }
@@ -481,7 +504,7 @@ def _collect_lines(layer, lay_id):
     """
     segs = [s for s in layer.segs
             if not (abs(s[0][0] - s[1][0]) < 1e-9 and abs(s[0][1] - s[1][1]) < 1e-9)]
-    keep, pour = _split_pour(segs, layer.regions)
+    _, pour = _split_pour(segs, layer.regions)
     conv = lambda ss: [((a[0] * MM2MIL, a[1] * MM2MIL), (b[0] * MM2MIL, b[1] * MM2MIL),
                         w * MM2MIL, lay_id) for (a, b, w) in ss]
     # 注意：铺铜描边仍然要进 lines（它是铜，间距规则必须看到它），

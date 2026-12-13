@@ -43,7 +43,7 @@ def main(argv=None):
     ap.add_argument('--drc', help='已有 DRC JSON')
     ap.add_argument('--silk', help='已有丝印 GTO')
     ap.add_argument('--name', help='报告里的工程名')
-    ap.add_argument('--profile', default='jlc-2l-1oz')
+    ap.add_argument('--profile', help='工艺档案 id（不填按层数自动选：有内层走多层档）')
     ap.add_argument('--export-args', default='', help='透传给 tools/export.py 的额外参数')
     ap.add_argument('--open', action='store_true', help='完成后打开 HTML 报告')
     a = ap.parse_args(argv)
