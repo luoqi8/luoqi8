@@ -158,18 +158,25 @@ def html(rep, data, silk_name=None, command=None):
             val = ('<div class="val">实测 <span class="num">%.3f</span> / 下限 <span class="num">%.3f</span> mm'
                    '<span class="mg %s">余量 %+.3f mm</span></div>'
                    % (f.measured, f.limit, 'neg' if margin < 0 else 'pos', margin))
+        hint = ''
+        if f.hint and (f.severity in ('fail', 'warn') or f.covered_by):
+            rec = ''
+            if f.measured is not None and f.limit is not None and f.severity == 'warn' and f.measured >= f.limit:
+                rec = '<span class="rec">已过硬限，此处针对推荐值</span>'
+            hint = '<div class="fix"><span class="fixk">改法</span>%s%s</div>' % (_html.escape(f.hint), rec)
         items.append(
             '<li class="item sev-%s%s" data-i="%d" data-sev="%s" data-src="%s" data-blind="%d">'
             '<div class="it-hd"><span class="sev">%s</span><span class="src %s">%s</span>'
             '<span class="title">%s</span>%s</div>'
-            '%s<div class="detail">%s</div>%s%s</li>'
+            '%s<div class="detail">%s</div>%s%s%s</li>'
             % (f.severity, ' has-at' if has_at else '', i, f.severity, f.source,
                1 if (f.source == 'dfm' and not f.covered_by and f.severity in ('fail', 'warn')) else 0,
                SEV_LABEL[f.severity], f.source, 'DRC' if f.source == 'drc' else 'DFM',
                _html.escape(f.title), cov, val, _html.escape(f.detail),
                ('<div class="where">位置 %s <span class="u">mil</span></div>' % _html.escape(f.where))
                if f.where else '',
-               ''.join('<div class="ev">· %s</div>' % _html.escape(e) for e in f.evidence[:2])))
+               ''.join('<div class="ev">· %s</div>' % _html.escape(e) for e in f.evidence[:2]),
+               hint))
 
     c = rep.counts()
     cov = rep.coverage()
@@ -290,6 +297,12 @@ ol{margin:0;padding:0;list-style:none}
 .detail{margin-top:4px;font-size:12.5px;color:#4c5854}
 .where,.ev{margin-top:3px;font-size:11.5px;color:var(--dim)}
 .where .u{font-size:10.5px;opacity:.7;margin-left:3px}
+.fix{margin-top:6px;font-size:12px;line-height:1.55;color:#2f4a3d;background:#f2f7f4;
+     border-left:2px solid #7fae95;padding:6px 9px;border-radius:0 3px 3px 0}
+.fixk{font-weight:600;margin-right:6px;color:#3f7a5c}
+.fix .rec{display:block;margin-top:3px;font-size:11px;color:var(--dim)}
+.sev-fail .fix{background:#fdf4f2;border-left-color:#c98074;color:#5a3630}
+.sev-fail .fixk{color:#a6503f}
 footer{padding:14px 28px 26px;color:var(--dim);font-size:11.5px}
 footer code{background:#eef1ef;padding:2px 6px;border-radius:3px;font-size:11px;color:#3a4642}
 @media(max-width:860px){main{grid-template-columns:1fr}.view{position:static}.stats{grid-template-columns:repeat(2,1fr)}}

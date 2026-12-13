@@ -68,11 +68,14 @@ header .sub b{color:var(--ink)}
 .stat .n.f{color:var(--fail)} .stat .n.w{color:var(--warn)} .stat .n.b{color:var(--board)}
 .tops{padding:6px 16px 14px}
 .tops .t{font-size:11.5px;color:var(--dim);padding:8px 0 4px}
-.tp{display:flex;gap:9px;align-items:baseline;padding:5px 0;font-size:12.5px}
+.tp{display:flex;gap:9px;align-items:baseline;padding:5px 0;font-size:12.5px;flex-wrap:wrap}
 .tp .b{font-size:10.5px;font-weight:700;color:#fff;border-radius:3px;padding:1px 6px;flex:none}
 .tp .b.f{background:var(--fail)} .tp .b.w{background:var(--warn)}
-.tp .n{color:#3d4a45}
-.tp .m{color:var(--dim);font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+.tp .n{color:#3d4a45;flex:none}
+.tp .m{color:var(--dim);font-family:ui-monospace,Consolas,monospace;font-size:11.5px;flex:none}
+.hintline{flex-basis:100%;margin:3px 0 5px;padding:5px 9px;font-size:11.5px;line-height:1.55;
+          color:#41564c;background:#f3f8f5;border-left:2px solid #a8c7b4;border-radius:0 3px 3px 0}
+.hintline .fk{font-weight:600;color:#3f7a5c;margin-right:6px}
 .notes{padding:0 16px 14px}
 .note{font-size:12px;color:var(--warn);padding:3px 0}
 footer{color:var(--dim);font-size:11.5px;padding:24px 4px 0;text-align:center}
@@ -294,6 +297,12 @@ function show(j){
       d.querySelector('.n').textContent = t.title;
       d.querySelector('.m').textContent = (t.measured === null ? '' :
         t.measured.toFixed(3) + ' / ' + t.limit.toFixed(3) + ' mm');
+      if (t.hint){
+        var f = document.createElement('div'); f.className = 'hintline';
+        var k = document.createElement('span'); k.className = 'fk'; k.textContent = '改法';
+        var v = document.createElement('span'); v.textContent = t.hint;
+        f.appendChild(k); f.appendChild(v); d.appendChild(f);
+      }
       tp.appendChild(d);
     });
   }

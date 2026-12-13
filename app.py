@@ -99,7 +99,8 @@ def run_check(run_dir, files, profile, name):
     blind = len([x for x in rep.by(source='dfm') if not x.covered_by and x.severity in ('fail', 'warn')])
     tops = [{'sev': x.severity, 'title': x.title,
              'measured': None if x.measured is None else round(x.measured, 3),
-             'limit': None if x.limit is None else round(x.limit, 3)}
+             'limit': None if x.limit is None else round(x.limit, 3),
+             'hint': x.hint}
             for x in (rep.by(severity='fail') + rep.by(severity='warn'))][:8]
     payload = {
         'ok': True, 'id': os.path.basename(run_dir),

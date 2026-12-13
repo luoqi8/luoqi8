@@ -19,6 +19,18 @@ CAT = {
 }
 
 
+def _rec_note(f):
+    """当实测已高于下限（只是没到推荐值）时加个说明。
+
+    否则"实测 0.246 / 下限 0.200"和"还差 0.004 mm"并排放着，读起来像算错了。
+    """
+    if f.measured is None or f.limit is None:
+        return ''
+    if f.measured >= f.limit and f.severity == 'warn':
+        return '  ← 已过硬限 %.3f，这里针对的是推荐值' % f.limit
+    return ''
+
+
 @dataclass
 class Finding:
     rule_id: str            # 稳定标识，例如 via_hole_min
@@ -34,6 +46,8 @@ class Finding:
     count: int = 1          # 同类合并后的条数
     covered_by: str = ''    # 若另一来源也已检出，指向对方 rule_id
     evidence: list = field(default_factory=list)
+    need: float = None      # 还差多少 mm（正数=需要增加的量；None 表示已达标或不适用）
+    hint: str = ''          # 一句可执行的改法（给 fail/warn 用）
 
     def key(self):
         return (self.category, self.rule_id)
@@ -94,6 +108,10 @@ class Report:
             out.append('      %s' % f.detail)
             if f.where:
                 out.append('      位置 %s' % f.where)
+            if f.hint and (f.severity in ('fail', 'warn') or f.covered_by):
+                # 被 DRC 覆盖而降级为 INFO 的项也显示改法：DRC 只报"违反了 viaSize"，
+                # 但"焊盘直径要加到多少"只有我们这条算得出来，藏起来反而让用户没抓手。
+                out.append('      改法 %s%s' % (f.hint, _rec_note(f)))
             for e in f.evidence[:2]:
                 out.append('      · %s' % e)
             out.append('')
@@ -149,6 +167,24 @@ class Report:
                 '-' if f.limit is None else '%.3f' % f.limit,
                 f.detail.replace('|', '/')))
         L.append('')
+        todo = [f for f in sorted(self.findings, key=lambda f: (order[f.severity], f.rule_id))
+                if f.severity in ('fail', 'warn') or f.covered_by]
+        todo = [f for f in todo if f.hint]
+        if todo:
+            L.append('### 怎么改')
+            L.append('')
+            L.append('| 规则 | 实测 → 目标 | 改法 |')
+            L.append('|---|---|---|')
+            for f in todo:
+                # 目标值优先用"实测 + 差值"还原：warn 档的目标是推荐值而非下限，
+                # 直接印 limit 会出现 "0.246 → 0.200" 这种看起来倒退的写法。
+                if f.measured is not None and f.need is not None:
+                    cur, tgt = '%.3f' % f.measured, '%.3f' % (f.measured + f.need)
+                else:
+                    cur = '%d 处' % f.count if f.count else '-'
+                    tgt = '-' if f.limit is None else '%.3f' % f.limit
+                L.append('| %s | %s → %s | %s |' % (f.title, cur, tgt, f.hint.replace('|', '/')))
+            L.append('')
         if (self.meta.get('drc') or {}).get('total', 0) == 0:
             L.append('> 原生 DRC 无违规；DFM 独立给出 %d 项工艺发现。' % cov['dfm_total'])
         else:

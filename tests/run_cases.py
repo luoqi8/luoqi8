@@ -96,6 +96,18 @@ def main():
                 fails.append('数值漂移：%s 期望 %.3f 实得 %.3f（差 %+.3f，容差 %.3f）—— 几何内核被改动了？'
                              % (rid, want, got.measured, got.measured - want, tol))
 
+        # 可操作性：DFM 侧每个 fail/warn 都必须给出改法，且差值为正
+        #   —— 这条闸门来自一个真 bug：按硬限算 warn 的差值，算出 -0.046 mm，
+        #      输出"再让开 -1.8 mil"，照着做反而错。
+        no_hint = [f.rule_id for f in rep.findings
+                   if f.source == 'dfm' and f.severity in ('fail', 'warn') and not f.hint]
+        if no_hint:
+            fails.append('以下条目没有改法（用户不知道怎么办）：%s' % ', '.join(no_hint))
+        bad_need = [('%s=%+.3f' % (f.rule_id, f.need)) for f in rep.findings
+                    if f.severity in ('fail', 'warn') and f.need is not None and f.need <= 0]
+        if bad_need:
+            fails.append('改法差值为非正数（方向算反了）：%s' % ', '.join(bad_need))
+
         # 出图回归：HTML 必须真的含有板框路径与全部图元，且每个 fail/warn 都有定位点
         h = render.html(rep, data, silk_name='GTO')
         if '<path class="board"' not in h or 'viewBox' not in h:

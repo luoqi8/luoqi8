@@ -71,6 +71,36 @@ def _mm(v):
     return v * geom.MIL
 
 
+def _mil(v_mm):
+    """mm → mil 的短格式：接近整数就不带小数（'12' 比 '12.0' 好读）。"""
+    v = v_mm / geom.MIL
+    r = round(v)
+    return ('%d' % r) if abs(v - r) < 0.05 else ('%.1f' % v)
+
+
+def _hint(need_mm, how):
+    """改法文本：先量化差距（mm + mil 双单位），再给动作。
+
+    为什么同时给 mil：EDA 里改线宽/开窗通常按 mil 输入，只说 mm 用户还得自己换算；
+    为什么给"还差多少"而不是"目标值"：目标值在 limit 字段里已经有了，用户真正要知道的是
+    "再挪多少就过"。
+    """
+    return '还差 %.3f mm（%s mil）。%s' % (need_mm, _mil(need_mm), how)
+
+
+def _target(sev, c_min, c_rec=None, c_next=None):
+    """按级别选"合格线"：fail 要过硬限，warn 要过推荐线（或带余量的下一档）。
+
+    曾经一律用硬限算差值，结果 warn 级的项（实测已高于下限、只是没到推荐值）
+    算出负数差距，输出"还差 -0.046 mm"。所以目标值必须跟着级别走。
+    """
+    if sev == 'fail':
+        return c_min
+    if sev == 'warn':
+        return c_rec if c_rec is not None else c_next
+    return c_min      # info：不产出改法，返回值只为让派生计算不炸
+
+
 def run(data, caps, silk_path=None, tol_warn=0.0):
     """返回 Finding 列表。data: {pads, vias, lines, out, pours}"""
     C = caps
@@ -87,20 +117,47 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         hmin = wv['hole']
         m = _mm(hmin)
         sev = 'fail' if m < C['via_hole_min'] else ('warn' if m < C['via_hole_rec'] else 'info')
+        bad = sev in ('fail', 'warn')
+        target = _target(sev, C['via_hole_min'], C['via_hole_rec'])
+        nd = target - m if bad else None
+        hole_mm = _mm(hmin)
         F.append(Finding('via_hole_min', '过孔内径', 'dfm', sev, 'hole',
                          '%d 个过孔全部 Ø%.3f mm，距极限 %+.3f mm' % (len(vias), m, m - C['via_hole_min']),
                          m, C['via_hole_min'], '共 %d 处' % len(vias),
                          at=[[wv['x'], wv['y']]],
-                         evidence=['孔径 %s mil' % wv['hole']]))
+                         evidence=['孔径 %s mil' % wv['hole']],
+                         need=nd,
+                         hint=_hint(nd, '把这批过孔内径从 Ø%.3f 加到 Ø%.2f mm（%s mil）；'
+                                        '若必须保留 Ø%.2f，得换激光钻孔工艺（报价更高），'
+                                        '能否做要下单前跟厂里确认'
+                                    % (hole_mm, target, _mil(target), hole_mm)) if bad else ''))
 
         wring = min(vias, key=lambda v: v['d'] - v['hole'])
         ring = (wring['d'] - wring['hole']) / 2.0
         mr = _mm(ring)
         sev = 'fail' if mr < C['via_annular_min'] else ('warn' if mr < C['via_annular_rec'] else 'info')
+        bad = sev in ('fail', 'warn')
+        target = _target(sev, C['via_annular_min'], C['via_annular_rec'])
+        nd = target - mr if bad else None
+        d_mm, hole_mm = _mm(wring['d']), _mm(wring['hole'])
+        d_need = d_mm + 2 * (nd or 0.0)          # 环宽靠加焊盘直径补，两侧各补 nd
+        hole_ok = d_mm - 2 * target
+        # 第二种改法（缩孔径）只有当缩完仍满足最小孔径要求时才成立，
+        # 否则会和 via_hole_min 的"孔径要加大"直接打架，照着改只会更糟。
+        if hole_ok >= C['via_hole_min']:
+            how = ('两种改法选一个：①焊盘直径从 Ø%.3f 加到 Ø%.3f mm（+%s mil）；'
+                   '②孔径缩到 Ø%.3f mm 以下，焊盘不动'
+                   % (d_mm, d_need, _mil(2 * (nd or 0.0)), hole_ok))
+        else:
+            how = ('把焊盘直径从 Ø%.3f 加到 Ø%.3f mm（+%s mil）——只能加大焊盘：'
+                   '孔径已经贴着 Ø%.2f 的下限，再缩就违反过孔内径规则了'
+                   % (d_mm, d_need, _mil(2 * (nd or 0.0)), C['via_hole_min']))
         F.append(Finding('via_annular_min', '过孔焊环', 'dfm', sev, 'annular',
                          '焊盘 Ø%s / 孔径 Ø%s mil → 环宽 %.3f mm（建议 ≥%.2f）' % (
                              wring['d'], wring['hole'], mr, C['via_annular_rec']),
-                         mr, C['via_annular_min'], at=[[wring['x'], wring['y']]]))
+                         mr, C['via_annular_min'], at=[[wring['x'], wring['y']]],
+                         need=nd,
+                         hint=_hint(nd, how) if bad else ''))
 
         worst = (1e9, None, None)
         for a, b in itertools.combinations(vias, 2):
@@ -108,11 +165,17 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
             if dd < worst[0]:
                 worst = (dd, a, b)
         mw = _mm(worst[0])
-        F.append(Finding('via_hole_gap', '过孔孔壁间距', 'dfm',
-                         'fail' if mw < C['via_hole_gap'] else 'info', 'hole_gap',
+        sev = 'fail' if mw < C['via_hole_gap'] else 'info'
+        bad = sev in ('fail', 'warn')
+        nd = C['via_hole_gap'] - mw if bad else None
+        F.append(Finding('via_hole_gap', '过孔孔壁间距', 'dfm', sev, 'hole_gap',
                          '最近一对间距 %.3f mm' % mw, mw, C['via_hole_gap'],
                          '(%s,%s)-(%s,%s)' % (worst[1]['x'], worst[1]['y'], worst[2]['x'], worst[2]['y']),
-                         at=[[worst[1]['x'], worst[1]['y']], [worst[2]['x'], worst[2]['y']]]))
+                         at=[[worst[1]['x'], worst[1]['y']], [worst[2]['x'], worst[2]['y']]],
+                         need=nd,
+                         hint=_hint(nd, '把这对过孔拉开 %s mil（或各挪一半），孔壁间距才够 %.2f mm；'
+                                        '挤不开就缩小其中一个孔径'
+                                    % (_mil(nd), C['via_hole_gap'])) if bad else ''))
 
     # --- 插件孔 / 无铜孔 ---
     tht = [p for p in pads if p['hole'] and p.get('metal')]
@@ -121,18 +184,35 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         r, wp = rows[0]
         mr = _mm(r)
         sev = 'fail' if mr < C['tht_annular_min'] else ('warn' if mr < C['tht_annular_rec'] else 'info')
+        bad = sev in ('fail', 'warn')
+        target = _target(sev, C['tht_annular_min'], C['tht_annular_rec'])
+        nd = target - mr if bad else None
+        d_mm, hole_mm = _mm(geom.pad_d(wp)), _mm(geom.hole_dim(wp['hole']))
+        hole_ok = d_mm - 2 * target
         F.append(Finding('tht_annular_min', '插件孔焊环', 'dfm', sev, 'annular',
-                         '%d 个插件孔，最小环宽 %.3f mm' % (len(tht), mr), mr, C['tht_annular_min'],
-                         '%s.%s' % (wp.get('d', '?'), wp['num']), at=[[wp['x'], wp['y']]]))
+                         '%d 个插件孔，最小环宽 %.3f mm（%s.%s）' % (len(tht), mr, wp.get('d', '?'), wp['num']),
+                         mr, C['tht_annular_min'],
+                         '%s.%s' % (wp.get('d', '?'), wp['num']), at=[[wp['x'], wp['y']]],
+                         need=nd,
+                         hint=_hint(nd, '%s.%s 焊盘 Ø%.3f → Ø%.3f mm（+%s mil），或把插件孔从 Ø%.3f 缩到 Ø%.3f mm；'
+                                        '注意插件孔要能插进元件引脚'
+                                    % (wp.get('d', '?'), wp['num'], d_mm, d_mm + 2 * (nd or 0.0), _mil(2 * (nd or 0.0)),
+                                       hole_mm, hole_ok)) if bad else ''))
 
     npth = [p for p in pads if p['hole'] and not p.get('metal')]
     if npth:
         wn = min(npth, key=lambda p: geom.hole_dim(p['hole']))
         mn = _mm(geom.hole_dim(wn['hole']))
-        F.append(Finding('npth_hole_min', '无铜孔孔径', 'dfm',
-                         'fail' if mn < C['npth_hole_min'] else 'info', 'npth',
+        sev = 'fail' if mn < C['npth_hole_min'] else 'info'
+        bad = sev in ('fail', 'warn')
+        nd = C['npth_hole_min'] - mn if bad else None
+        F.append(Finding('npth_hole_min', '无铜孔孔径', 'dfm', sev, 'npth',
                          '%d 个无铜孔，最小 Ø%.2f mm' % (len(npth), mn), mn, C['npth_hole_min'],
-                         at=[[wn['x'], wn['y']]]))
+                         at=[[wn['x'], wn['y']]],
+                         need=nd,
+                         hint=_hint(nd, '%s 的无铜孔从 Ø%.3f 加到 Ø%.2f mm（%s mil）；'
+                                        '孔太小钻头易断、也容易被阻焊堵住'
+                                    % (wn['num'], mn, C['npth_hole_min'], _mil(C['npth_hole_min']))) if bad else ''))
 
         worst = (1e9, None, None)
         for p in npth:
@@ -149,10 +229,17 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                     worst = (dd, p, '焊盘 %s.%s' % (q.get('d', '?'), q['num']))
         mv = _mm(worst[0])
         sev = 'fail' if mv < C['npth_void_min'] else ('warn' if mv < C['npth_void_rec'] else 'info')
+        bad = sev in ('fail', 'warn')
+        target = _target(sev, C['npth_void_min'], C['npth_void_rec'])
+        nd = target - mv if bad else None
         F.append(Finding('npth_void_min', '无铜孔周围掏铜', 'dfm', sev, 'npth',
                          '%s (Ø%.2f) 距最近铜 %.3f mm' % (worst[1]['num'], _mm(geom.hole_dim(worst[1]['hole'])), mv),
                          mv, C['npth_void_min'], str(worst[1]['num']), evidence=[worst[2]],
-                         at=[[worst[1]['x'], worst[1]['y']]]))
+                         at=[[worst[1]['x'], worst[1]['y']]],
+                         need=nd,
+                         hint=_hint(nd, '把 %s 周围的铜（%s）再让开 %s mil：'
+                                        '掏铜区半径应 ≥ 孔径/2 + %.2f mm，否则干膜封不住孔、过孔会渗锡'
+                                    % (worst[1]['num'], worst[2], _mil(nd), target)) if bad else ''))
 
     # --- 槽孔 ---
     slots = [p for p in pads if p['hole'] and p['hole'][0] == 'SLOT']
@@ -165,10 +252,18 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         rows.sort(key=lambda t: t[0])
         d, wp, mw, cap = rows[0]
         sev = 'fail' if mw < cap else ('warn' if mw < cap + C['slot_warn_margin'] else 'info')
+        bad = sev in ('fail', 'warn')
+        target = _target(sev, cap, c_next=cap + C['slot_warn_margin'])
+        nd = target - mw if bad else None
         F.append(Finding('slot_width', '槽孔槽宽', 'dfm', sev, 'slot',
                          '%d 个槽孔，最窄 %.3f mm（%s）%s' % (len(slots), mw, '有铜' if wp.get('metal') else '无铜',
                                                         '，正好卡在极限、无余量' if abs(mw - cap) < C['limit_epsilon'] else ''),
-                         mw, cap, '%s.%s' % (wp.get('d', '?'), wp['num']), at=[[wp['x'], wp['y']]]))
+                         mw, cap, '%s.%s' % (wp.get('d', '?'), wp['num']), at=[[wp['x'], wp['y']]],
+                         need=nd,
+                         hint=_hint(nd, '%s.%s 的%s槽从 %.3f 加宽到 %.2f mm（%s mil）；'
+                                        '槽宽不够时铣刀走不进去，厂里会按最小刀径硬铣、槽会变形'
+                                    % (wp.get('d', '?'), wp['num'], '有铜' if wp.get('metal') else '无铜',
+                                       mw, target, _mil(target))) if bad else ''))
 
     # --- 导线宽度 ---
     if lines:
@@ -176,9 +271,16 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         wmin = wl[2]
         mw = _mm(wmin)
         sev = 'fail' if mw < C['trace_min'] else ('warn' if mw < C['trace_rec'] else 'info')
+        bad = sev in ('fail', 'warn')
+        target = _target(sev, C['trace_min'], C['trace_rec'])
+        nd = target - mw if bad else None
         F.append(Finding('trace_width', '导线宽度', 'dfm', sev, 'trace',
                          '最细 %s mil = %.3f mm' % (wmin, mw), mw, C['trace_min'],
-                         at=[[(wl[0][0] + wl[1][0]) / 2.0, (wl[0][1] + wl[1][1]) / 2.0]]))
+                         at=[[(wl[0][0] + wl[1][0]) / 2.0, (wl[0][1] + wl[1][1]) / 2.0]],
+                         need=nd,
+                         hint=_hint(nd, '这段（网表 %s，L%d）线宽从 %s mil 加到 %s mil；'
+                                        '线太细蚀刻时容易断，阻抗也会偏'
+                                    % (wl[4] or '-', wl[3], wmin, _mil(target))) if bad else ''))
 
     # --- 铜到板边 ---
     bx0, by0, bx1, by1 = out
@@ -193,9 +295,18 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
             best = (dd, '焊盘 %s.%s' % (p.get('d', '?'), p['num']), [p['x'], p['y']])
     me = _mm(best[0])
     sev = 'fail' if me < C['edge_cnc'] else ('warn' if me < C['edge_vcut'] else 'info')
+    bad = sev in ('fail', 'warn')
+    target = _target(sev, C['edge_cnc'], C['edge_vcut'])
+    nd = target - me if bad else None
     F.append(Finding('edge_copper', '铜到板边', 'dfm', sev, 'edge',
                      '最小 %.3f mm；CNC 锣边下限 %.2f，V-CUT 需 %.2f' % (me, C['edge_cnc'], C['edge_vcut']),
-                     me, C['edge_cnc'], best[1], at=[best[2]] if best[2] else []))
+                     me, C['edge_cnc'], best[1], at=[best[2]] if best[2] else [],
+                     need=nd,
+                     hint=_hint(nd, '%s 往板内收 %s mil%s'
+                                % (best[1], _mil(nd),
+                                   '；这块板若还要拼板 V-CUT，得收到距边 %.2f mm（再内缩 %s mil）'
+                                   % (C['edge_vcut'], _mil(C['edge_vcut'] - me))
+                                   if me < C['edge_vcut'] else '')) if bad else ''))
 
     # --- 焊盘边到线边 ---
     # 原来是 焊盘×走线 全遍历（1616×3664 = 592 万次 pad_seg_dist，实测占 87% 时间）。
@@ -220,10 +331,16 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         r *= 4
     if worst[1]:
         mp = _mm(worst[0])
-        F.append(Finding('pad_trace', '焊盘边到线边', 'dfm',
-                         'fail' if mp < C['pad_trace_min'] else 'info', 'pad_trace',
+        sev = 'fail' if mp < C['pad_trace_min'] else 'info'
+        bad = sev in ('fail', 'warn')
+        nd = C['pad_trace_min'] - mp if bad else None
+        F.append(Finding('pad_trace', '焊盘边到线边', 'dfm', sev, 'pad_trace',
                          '最小 %.3f mm @ %s.%s ↔ %s' % (mp, worst[1].get('d', '?'), worst[1]['num'], worst[2]),
-                         mp, C['pad_trace_min'], at=[[worst[1]['x'], worst[1]['y']]]))
+                         mp, C['pad_trace_min'], at=[[worst[1]['x'], worst[1]['y']]],
+                         need=nd,
+                         hint=_hint(nd, '%s.%s 与其附近的走线（%s）之间再让开 %s mil：'
+                                        '挪走线、缩焊盘、或把走线改到内层都行'
+                                    % (worst[1].get('d', '?'), worst[1]['num'], worst[2], _mil(nd))) if bad else ''))
 
     # --- 阻焊桥 ---
     if len(pads) > 1:
@@ -246,13 +363,19 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         g, pa, pb = bst
         mg = _mm(g)
         sev = 'fail' if mg < C['mask_bridge_hard'] else ('warn' if mg < C['mask_bridge_min'] else 'info')
+        bad = sev in ('fail', 'warn')
+        nd = C['mask_bridge_min'] - mg if bad else None
+        pair = '%s.%s ↔ %s.%s' % (pa.get('d', '?'), pa['num'], pb.get('d', '?'), pb['num'])
         F.append(Finding('mask_bridge', '阻焊桥宽度', 'dfm', sev, 'mask',
-                         '%s.%s ↔ %s.%s 开窗间隙 %.3f mm%s' % (
-                             pa.get('d', '?'), pa['num'], pb.get('d', '?'), pb['num'], mg,
+                         '%s 开窗间隙 %.3f mm%s' % (pair, mg,
                              '（<3mil 工厂会开通窗，无桥）' if mg < C['mask_bridge_hard'] else ''),
                          mg, C['mask_bridge_min'],
                          '(%s,%s)/(%s,%s)' % (pa['x'], pa['y'], pb['x'], pb['y']),
-                         at=[[pa['x'], pa['y']], [pb['x'], pb['y']]]))
+                         at=[[pa['x'], pa['y']], [pb['x'], pb['y']]],
+                         need=nd,
+                         hint=_hint(nd, '%s 两边的阻焊开窗各缩 %s mil（各缩一半即可，总间隙 +%s mil）；'
+                                        '不想动开窗就把两个焊盘中心距拉开 %s mil'
+                                    % (pair, _mil(nd / 2.0), _mil(nd), _mil(nd))) if bad else ''))
 
     # --- 丝印压焊盘 ---
     if silk_path and os.path.exists(silk_path):
@@ -288,12 +411,17 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                         hits['%s.%s' % (p.get('d', '?'), p['num'])] = (round(a[0] * geom.MM, 2),
                                                                      round(a[1] * geom.MM, 2))
                         break
+        names = sorted(hits)
         F.append(Finding('silk_on_pad', '丝印压焊盘', 'dfm',
                          'fail' if hits else 'info', 'silk',
                          '%d 段丝印中命中 %d 个焊盘开窗%s' % (len(segs), len(hits),
-                                                    ('：' + ', '.join(sorted(hits)[:6])) if hits else ''),
+                                                    ('：' + ', '.join(names[:6])) if hits else ''),
                          None, None, '共 %d 处' % len(hits) if hits else '',
                          at=[[xy[0], xy[1]] for xy in hits.values()],
                          evidence=['来源 %s' % os.path.basename(silk_path)],
-                         count=len(hits) or 1))
+                         count=len(hits) or 1,
+                         hint=('把 %s 的丝印移出开窗：位号整体挪开、缩小字号，或直接删掉压在焊盘上的那几段。'
+                               '不改的后果是这几位位号会被厂里裁掉或印成断字'
+                               % ('、'.join(names[:8]) + ('等 %d 处' % len(names) if len(names) > 8 else ''))
+                              ) if hits else ''))
     return F
