@@ -21,6 +21,22 @@
    "edge_copper": "info"
   },
   "silk_hits_min": 1,
-  "claim": "同一套规则、不调参，在尺寸差 5 倍、圆弧板框的工程上同样跑通，说明规则不是对单板拟合。"
+  "claim": "同一套规则、不调参，在尺寸差 5 倍、圆弧板框的工程上同样跑通，说明规则不是对单板拟合。",
+  "expect_clean": [
+   "via_annular_min",
+   "via_hole_gap",
+   "pad_trace",
+   "edge_copper",
+   "slot_width",
+   "trace_width"
+  ],
+  "expect_values": {
+   "pad_trace": 0.153,
+   "mask_bridge": -0.102,
+   "edge_copper": 0.667,
+   "via_annular_min": 0.152,
+   "tht_annular_min": 0.237
+  },
+  "value_tol": 0.002
  }
 }

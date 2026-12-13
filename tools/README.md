@@ -45,6 +45,7 @@ python -m dfmkit.cli --dir out/geometry --drc out/drc.json \
 | `export_vias.js` | `vias_detail.json` | 只取 `hole` / `d` 两个字段，便于交叉校验 |
 | `export_drc.js` | `drc.json` | `checkDetailed()` 是异步的，必须等结果落地 |
 | `export_gerber.js` | `Gerber.zip` | 丝印只能从 Gerber 拿，公开 API 建不了丝印图元 |
+| `bench.py` | 终端表格 | **不连 EDA**：把 `cases/case3` 铺成 k×k 阵列测规模性能，`--naive` 跑优化前路径做对照 |
 
 **为什么丝印要绕 Gerber**：`pcb_PrimitiveLine.create` 不接受非铜层，`pcb_PrimitiveText` /
 `pcb_Layer` 这类接口在公开 API 里不存在。丝印图形存在封装库里，读不到每一段线的坐标。

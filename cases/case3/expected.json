@@ -28,6 +28,21 @@
    "edge_copper"
   ],
   "drc_blind_min": 5,
-  "claim": "DRC 报 54 项，只覆盖 7 类缺陷中的 3 类；环宽/槽宽/阻焊桥/丝印/掏铜 5 类它一条都报不出来。"
+  "claim": "DRC 报 54 项，只覆盖 7 类缺陷中的 3 类；环宽/槽宽/阻焊桥/丝印/掏铜 5 类它一条都报不出来。",
+  "expect_clean": [
+   "via_hole_gap",
+   "npth_hole_min",
+   "tht_annular_min",
+   "pad_trace"
+  ],
+  "expect_values": {
+   "pad_trace": 0.181,
+   "mask_bridge": 0.069,
+   "via_annular_min": 0.076,
+   "slot_width": 0.4,
+   "npth_void_min": 0.246,
+   "edge_copper": -0.152
+  },
+  "value_tol": 0.002
  }
 }

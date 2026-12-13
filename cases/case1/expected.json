@@ -24,6 +24,23 @@
    "trace_width": "info"
   },
   "silk_hits_min": 7,
-  "claim": "原生 DRC 0 违规，但 DFM 查出 7 处丝印压盘、5 项工艺贴限——DRC 结构上不做这些检查。"
+  "claim": "原生 DRC 0 违规，但 DFM 查出 7 处丝印压盘、5 项工艺贴限——DRC 结构上不做这些检查。",
+  "expect_clean": [
+   "via_annular_min",
+   "via_hole_gap",
+   "tht_annular_min",
+   "npth_hole_min",
+   "pad_trace",
+   "trace_width"
+  ],
+  "expect_values": {
+   "pad_trace": 0.181,
+   "mask_bridge": 0.166,
+   "edge_copper": 0.381,
+   "npth_void_min": 0.246,
+   "via_annular_min": 0.152,
+   "slot_width": 0.5
+  },
+  "value_tol": 0.002
  }
 }

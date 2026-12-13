@@ -28,6 +28,8 @@ jobs:
           test -s /tmp/out3/report.html
           grep -q '<path class="board"' /tmp/out3/report.html
           grep -q 'DRC 盲区' /tmp/out3/report.html
+      - name: 规模基准冒烟（1×1，验证 bench 脚本可跑通）
+        run: python tools/bench.py --sizes 1 --naive
       - name: 单案例出报告（Markdown 产物应非空）
         run: |
           python -m dfmkit.cli --dir cases/case3/geometry \

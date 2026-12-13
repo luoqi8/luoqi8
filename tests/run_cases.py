@@ -6,6 +6,14 @@
   - rules         ：指定规则必须落在指定级别（防止某条规则静默失效）
   - covered_rules ：应被 DRC 覆盖而降级的规则
   - drc_blind_min ：DFM 盲区数量下限（这是产品主张本身）
+  - silk_hits_min ：丝印压盘命中数下限（几何判定不能退化成"没找到"）
+  - expect_clean  ：这些规则必须保持干净——只允许 info 或不存在。
+                    一旦变成 fail/warn 就是**假阳性**：板子上本来没这毛病，
+                    工具却报了，比漏报更能毁掉信任。之前调空间索引时
+                    最容易踩的就是这个坑（预筛半径算错 → 凭空多出一堆违规）。
+  - expect_values ：关键判定的实测值必须落在 ±value_tol 内。
+                    这是"几何内核没被改坏"的指纹锁：优化可以改快慢，
+                    不能改答案。任何数值漂移都必须先解释清楚再更新期望。
 用法：python tests/run_cases.py
 """
 import json, os, sys
@@ -69,6 +77,25 @@ def main():
             if n < exp['silk_hits_min']:
                 fails.append('丝印命中 %d < 期望 %d' % (n, exp['silk_hits_min']))
 
+        # 假阳性闸门：本该干净的规则一旦报成 fail/warn，就是误报
+        for rid in exp.get('expect_clean', []):
+            got = by_rule.get(rid)
+            if got and got.severity in ('fail', 'warn'):
+                fails.append('假阳性：%s 应为干净，实得 %s（%s）'
+                             % (rid, got.severity.upper(), got.detail[:40]))
+
+        # 数值指纹锁：优化不得改变判定结果
+        tol = exp.get('value_tol', 0.002)
+        for rid, want in exp.get('expect_values', {}).items():
+            got = by_rule.get(rid)
+            if not got:
+                fails.append('数值断言：%s 未产出' % rid)
+            elif got.measured is None:
+                fails.append('数值断言：%s 没有实测值' % rid)
+            elif abs(got.measured - want) > tol:
+                fails.append('数值漂移：%s 期望 %.3f 实得 %.3f（差 %+.3f，容差 %.3f）—— 几何内核被改动了？'
+                             % (rid, want, got.measured, got.measured - want, tol))
+
         # 出图回归：HTML 必须真的含有板框路径与全部图元，且每个 fail/warn 都有定位点
         h = render.html(rep, data, silk_name='GTO')
         if '<path class="board"' not in h or 'viewBox' not in h:
@@ -79,17 +106,20 @@ def main():
         if no_at:
             fails.append('以下条目没有定位坐标：%s' % ', '.join(no_at))
 
-        rows.append((name, c['fail'], c['warn'], cov['both'], cov['dfm_only'], 'PASS' if not fails else 'FAIL'))
+        rows.append((name, c['fail'], c['warn'], cov['both'], cov['dfm_only'],
+                     len(exp.get('expect_clean', [])), len(exp.get('expect_values', {})),
+                     'PASS' if not fails else 'FAIL'))
         if fails:
             ok = False
             print('\n[%s] 不通过：' % name)
             for m in fails:
                 print('   - ' + m)
 
-    print('\n%-8s %5s %5s %8s %9s  %s' % ('案例', 'FAIL', 'WARN', 'DRC覆盖', 'DRC盲区', '结果'))
-    print('-' * 52)
+    print('\n%-8s %5s %5s %8s %9s %6s %6s  %s'
+          % ('案例', 'FAIL', 'WARN', 'DRC覆盖', 'DRC盲区', '干净项', '数值项', '结果'))
+    print('-' * 62)
     for r in rows:
-        print('%-8s %5d %5d %8d %9d  %s' % r)
+        print('%-8s %5d %5d %8d %9d %6d %6d  %s' % r)
     print()
     print('全部通过' if ok else '存在失败项')
     return 0 if ok else 1
