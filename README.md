@@ -456,6 +456,7 @@ tests/           回归测试（计数、规则级别、覆盖、盲区下限、
                  层识别鲁棒性 run_naming.py、多层内层 run_inner.py、阻焊桥等价性 run_mask.py）
 tools/           EDA 侧数据导出（5 个 JS + export.py 驱动）+ bench.py 规模基准 + crosscheck.py 交叉验证
 docs/evidence.md 覆盖对照的证据链（实测数字、假阳性修复、配置对照）
+docs/goal-map.md 官方挑战目标逐句对齐（哪句做到了、哪句没有、怎么补）
 docs/proposal.md 立项申请书（可直接粘进报名表）+ docs/arch.svg 架构图
 docs/video.md    演示视频脚本
 MODEL.md         运行期零模型依赖的说明
