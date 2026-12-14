@@ -42,7 +42,8 @@ X2 = {
     'drill_npth': 'NonPlated,1,2',
 }
 
-EXPECT = {'fail': 7, 'warn': 1, 'pads': 101, 'vias': 52}
+# fail 8：比 EDA 私有导出的同一块板多一条 `pour_trace`（Gerber 才带铺铜）
+EXPECT = {'fail': 8, 'warn': 1, 'pads': 101, 'vias': 52}
 
 
 def rewrite(src_zip, out_dir, mode):

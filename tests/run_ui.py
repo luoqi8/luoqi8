@@ -99,9 +99,10 @@ def main():
             print('   - ' + m)
 
     # Gerber 通用入口：只用导出的 Gerber/Excellon，不碰任何 EDA 私有字段。
-    # 期望与"整套数据"完全一致（fail 7 / warn 1）：两条独立数据路径给同一个结论，
-    # 才是"不依赖某家 EDA 的私有导出"最有说服力的证明。DRC 盲区会多 3 项，
-    # 因为 Gerber 里没有厂家的 DRC 结果，这 3 条只能由 DFM 自己兜。
+    # 期望比"整套数据"多 1 条 fail（8 vs 7）：多出来的正是 `pour_trace`——
+    # EDA 私有导出不导铺铜，Gerber 里有，于是"铜皮到异网走线 0.003 mm"这一条
+    # 只有 Gerber 侧看得见。这不是两条链打架，是 Gerber 侧数据更全。
+    # DRC 盲区会多 3 项，因为 Gerber 里没有厂家的 DRC 结果，这 3 条只能由 DFM 自己兜。
     gz = os.path.join(CASE, 'gerber', 'Gerber.zip')
     if not os.path.exists(gz):
         # 不许静默跳过：Gerber 入口是核心能力，夹具没了就等于不测了
@@ -109,7 +110,7 @@ def main():
         rows.append(('Gerber 包', 0, 0, 0, 0, 'FAIL'))
     else:
         r4, f4 = check('gerber', [('Gerber.zip', open(gz, 'rb').read())],
-                       {'counts': {'fail': 7, 'warn': 1}})
+                       {'counts': {'fail': 8, 'warn': 1}})
         rows.append(('Gerber 包', 1, r4['counts']['fail'], r4['counts']['warn'], r4['blind'],
                      'PASS' if not f4 else 'FAIL'))
     if f4:

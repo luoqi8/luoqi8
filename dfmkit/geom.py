@@ -200,3 +200,80 @@ def hole_dim(h):
 
 def nearest_side(p):
     return 1 if p['layer'] == 12 else p['layer']
+
+
+# ---------- 多边形 × 线段 / 焊盘 / 多边形 ----------
+# 铺铜是**面**：现有间距规则都是"线段×线段"或"焊盘×线段"，量不到它。
+# 这里只回答"离边界多远"，方向（在里 / 在外）由调用方用 poly_contains 判：
+# 一条整个落在铜里的走线，到每条边的距离都不小，但它根本不是"离得近"，是短路。
+
+
+def poly_edges(poly):
+    n = len(poly)
+    return [(poly[i], poly[(i + 1) % n]) for i in range(n)]
+
+
+def poly_seg_dist(poly, a, b, edges=None):
+    """线段到多边形边界的距离；线段与边界相交时 0（是不是"在铜里"由调用方再判）。"""
+    n = len(poly)
+    if n < 3:
+        return 1e9
+    d = 1e9
+    for c, e in (edges if edges is not None else poly_edges(poly)):
+        dd = seg_seg(a, b, c, e)
+        if dd < d:
+            d = dd
+            if d <= 1e-9:
+                return 0.0
+    return d
+
+
+def poly_pad_dist(poly, p, edges=None):
+    """焊盘铜到多边形边界的距离。
+
+    焊盘还是那套近似：圆形/椭圆 = 胶囊体（核心线 + 半径），矩形按四边。
+    胶囊体整条核心线落在铜里时距离按 0 算（焊盘被铜包住 = 短路），
+    不按"核心线到边界 - 半径"算负值。
+    """
+    if is_round(p):
+        ax, ay, bx, by, r = oval_core(p)
+        d = poly_seg_dist(poly, (ax, ay), (bx, by), edges)
+        if d >= r:
+            return d - r
+        # 核心线本身在铜里或距边界不足半径：焊盘一定压着铜
+        if poly_contains(poly, p['x'], p['y']):
+            return 0.0
+        return 0.0 if d < r else d - r
+    cs = pad_rect(p)
+    for x, y in cs:
+        if poly_contains(poly, x, y):
+            return 0.0
+    d = 1e9
+    for c, e in (edges if edges is not None else poly_edges(poly)):
+        for f, g in ((cs[0], cs[1]), (cs[1], cs[2]), (cs[2], cs[3]), (cs[3], cs[0])):
+            dd = seg_seg(c, e, f, g)
+            if dd < d:
+                d = dd
+                if d <= 1e-9:
+                    return 0.0
+    return d
+
+
+def poly_poly_dist(p1, p2):
+    """两块多边形（同一层两块铺铜）边界间的最小距离；相交或包含时 0。"""
+    for x, y in p1:
+        if poly_contains(p2, x, y):
+            return 0.0
+    for x, y in p2:
+        if poly_contains(p1, x, y):
+            return 0.0
+    e2 = poly_edges(p2)
+    d = 1e9
+    for c, e in poly_edges(p1):
+        for f, g in e2:
+            dd = seg_seg(c, e, f, g)
+            if dd < d:
+                d = dd
+                if d <= 1e-9:
+                    return 0.0
+    return d

@@ -15,6 +15,7 @@ DRC_COUNTERPART = {
     'edge': 'Safe Spacing',
     'pad_pad': 'Safe Spacing',
     'pad_trace': 'Safe Spacing',
+    'pour': 'Safe Spacing',
 }
 
 
@@ -329,6 +330,174 @@ def _pour_near(pour, x, y, r):
     dx = max(x0 - x, x - x1, 0.0)
     dy = max(y0 - y, y - y1, 0.0)
     return math.hypot(dx, dy) - pour['w'] / 2.0 <= r
+
+
+# ---------- 铺铜 × 异网铜：面 × 线段 / 面 × 焊盘 ----------
+# 现有间距规则全是"线段/焊盘成对"，铺铜是**面**，一条都覆盖不到；
+# 而在 Gerber 链上根本没有 DRC 兜底，这个缺口等于"铜皮压线不报"。
+#
+# 网络怎么办：**不反推**。实测这块板的 Gerber 反推不出来——铺铜与任何焊盘都不相触
+# （焊盘都落在 anti-pad 挖空里），与走线相触的那 1796 段里绝大多数是它自己的描边
+# （4139 段线里 3849 段是铺铜轮廓）。换一个不需要网络的判据：
+#
+#     距离 = 0         → 连在一起（同网汇流：热焊盘辐条就是这么接的）→ 不计间距
+#     0 < 距离 < 下限  → **没连上就说明是异网铜**，间距必须够 → 报
+#
+# 这个判据不依赖网络名，也就不依赖数据源是否带网络，Gerber 包上一样成立。
+# 代价写在 evidence 里：真正"同网但被挖开"的走线会被当成异网——概率极低，
+# 而且真出现时那条间距本身没换来任何东西，报出来不算冤。
+
+PC_BAND = 100.0     # 水平带高（mil）：点是否在铜里时只取这一带的边
+PC_CAP = 300.0      # 搜索上限（mil ≈ 7.6 mm）：比这更远就不叫"间距"了
+
+
+class _EdgeIndex:
+    """铺铜多边形的边索引：网格（近邻查询）+ 水平带（内外判定）。
+
+    为什么要有：一块 1003 mm² 的铺铜有 877~1691 条边，168 段走线逐条全比是
+    三十万次 seg_seg；而"贴得近"的边从来只有几条。点在不在铜里同理——
+    整块 1691 条边逐点射线求交，按 100 mil 一带切就只剩百来条。
+    """
+
+    def __init__(self, poly, cell=100.0):
+        self.poly = poly
+        self.edges = geom.poly_edges(poly)
+        self.cell = cell
+        self.g = {}
+        self.bands = {}
+        for i, (a, b) in enumerate(self.edges):
+            x0, x1 = (a[0], b[0]) if a[0] <= b[0] else (b[0], a[0])
+            y0, y1 = (a[1], b[1]) if a[1] <= b[1] else (b[1], a[1])
+            for gi in range(int(math.floor(x0 / cell)), int(math.floor(x1 / cell)) + 1):
+                for gj in range(int(math.floor(y0 / cell)), int(math.floor(y1 / cell)) + 1):
+                    self.g.setdefault((gi, gj), []).append(i)
+            for bi in range(int(math.floor(y0 / PC_BAND)), int(math.floor(y1 / PC_BAND)) + 1):
+                self.bands.setdefault(bi, []).append(i)
+
+    def near_rect(self, x0, y0, x1, y1):
+        """与矩形相交的网格里出现过的边（去重，不判距离）。"""
+        c = self.cell
+        seen, out = set(), []
+        for gi in range(int(math.floor(x0 / c)), int(math.floor(x1 / c)) + 1):
+            for gj in range(int(math.floor(y0 / c)), int(math.floor(y1 / c)) + 1):
+                for k in self.g.get((gi, gj), ()):
+                    if k not in seen:
+                        seen.add(k)
+                        out.append(self.edges[k])
+        return out
+
+    def near(self, a, b, r):
+        return self.near_rect(min(a[0], b[0]) - r, min(a[1], b[1]) - r,
+                              max(a[0], b[0]) + r, max(a[1], b[1]) + r)
+
+    def contains(self, px, py):
+        """点在铜里（射线法，只取同一水平带的边）。"""
+        n = 0
+        for i in self.bands.get(int(math.floor(py / PC_BAND)), ()):
+            a, b = self.edges[i]
+            if (a[1] > py) != (b[1] > py):
+                if px < a[0] + (py - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+                    n += 1
+        return n % 2 == 1
+
+    def seg_gap(self, a, b, cap):
+        """线段到铜边缘的最小距离；超过 cap 返回 None（半径 5 mil 起、四倍扩张）。
+
+        为什么扩张而不是直接给大框：框一放大候选边就多，"最小"反而要算得更多；
+        而一旦某轮的最小值 ≤ 该轮半径，它必然是全局最小（更小的对一定也在这轮框里）。
+        """
+        r = 5.0
+        while True:
+            r = min(r, cap)
+            cands = self.near(a, b, r)
+            if cands:
+                d = min(geom.seg_seg(a, b, c, e) for c, e in cands)
+                if d <= r:
+                    return d
+            if r >= cap:
+                return None
+            r *= 4.0
+
+    def pad_gap(self, p, cap):
+        """焊盘铜到铜边缘的距离；超过 cap 返回 None。焊盘沿用 geom 的胶囊/矩形近似。"""
+        if geom.is_round(p):
+            ax, ay, bx, by, rr = geom.oval_core(p)
+            if self.contains(p['x'], p['y']):
+                return 0.0
+            d = self.seg_gap((ax, ay), (bx, by), cap + rr)
+            return None if d is None else max(0.0, d - rr)
+        cs = geom.pad_rect(p)
+        xs = [t[0] for t in cs]
+        ys = [t[1] for t in cs]
+        for x, y in cs:
+            if self.contains(x, y):
+                return 0.0
+        cands = self.near_rect(min(xs) - cap, min(ys) - cap, max(xs) + cap, max(ys) + cap)
+        if not cands:
+            return None
+        d = 1e9
+        for c, e in cands:
+            for i in range(4):
+                dd = geom.seg_seg(c, e, cs[i], cs[(i + 1) % 4])
+                if dd < d:
+                    d = dd
+                    if d <= 1e-9:
+                        return 0.0
+        return None if d > cap else d
+
+
+def _pour_spacing(pours, pads, lines, pk, cap=PC_CAP):
+    """铺铜 × 异网走线 / 焊盘：返回 (走线最差, 焊盘最差, 统计)。
+
+    命中 = (边缘距离 mil, 对象描述, 铺铜对象, at 坐标)。和其它规则一样只留
+    全局最小那对 + 计数；统计里另记"连在一起"（同网汇流）与"没网络名"的条数。
+    """
+    live = [p for p in pours if not p.get('neg')]
+    stat = {'pours': len(live), 'neg': len(pours) - len(live),
+            'linked_t': 0, 'linked_p': 0, 'unknown_t': 0, 'unknown_p': 0}
+    best_t = best_p = None
+    for p in live:
+        idx = _EdgeIndex(p['poly'])
+        lay = p['lay']
+        for (a, b, w, l, net) in lines:
+            if l != lay:
+                continue
+            if pk and tuple((a, b, w, l)) in pk:
+                continue      # 这块皮自己的描边：它就是铜的边界，不是设计走线
+            if not net:
+                stat['unknown_t'] += 1
+            d = idx.seg_gap(a, b, cap + w / 2.0)
+            if d is None:
+                continue
+            d -= w / 2.0       # 中心线 → 线边（其它间距规则都按边到边）
+            if d <= 1e-9:
+                stat['linked_t'] += 1     # 压着/穿过边界：连在一起（或短路，那是 DRC 的活）
+                continue
+            # 整段落在铜里也算连上：热焊盘辐条就是画在铺铜臂里的，
+            # 臂比线宽出 1~2 mil，边到边会剩个正数（实测 0.048 mm）——
+            # 只看"距离 > 0"会把每一块用热焊盘的板都报成异网压铜。
+            mid = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+            if (idx.contains(a[0], a[1]) or idx.contains(mid[0], mid[1])
+                    or idx.contains(b[0], b[1])):
+                stat['linked_t'] += 1
+                continue
+            if best_t is None or d < best_t[0]:
+                best_t = (d, '走线 (%s,%s) %.0f mil' % (round(a[0], 1), round(a[1], 1), w),
+                          p, [a[0], a[1]])
+        for q in pads:
+            if geom.nearest_side(q) not in (12, lay):
+                continue
+            if not (q.get('net') or '').strip():
+                stat['unknown_p'] += 1
+            d = idx.pad_gap(q, cap)
+            if d is None:
+                continue
+            if d <= 1e-9:
+                stat['linked_p'] += 1
+                continue
+            if best_p is None or d < best_p[0]:
+                best_p = (d, '焊盘 %s' % _ref(q), p, [q['x'], q['y']])
+    return best_t, best_p, stat
 
 
 def _pour_edge(pour, bx0, by0, bx1, by1):
@@ -660,6 +829,49 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                                    '最小值必落在顶点；铜边界 = 描边中心线外扩半个笔宽 %.1f mil'
                                    % p0['w']],
                          count=len(pours)))
+
+    # --- 铺铜 × 异网走线 / 焊盘：间距 ---
+    # 判据不需要网络名（理由写在 _pour_spacing 上面）：0 = 连在一起（同网汇流）
+    # 不计间距；0 < d < 下限 = 没连上就是异网铜，间距不够 → fail。
+    # 为什么这不是"重复 DRC 的间距检查"：DRC 只认"线段/焊盘成对"，铺铜是面；
+    # 而且 Gerber 链上根本没有 DRC 在场，这条是那边唯一的护栏。
+    if pours and [p for p in pours if not p.get('neg')]:
+        bt, bp, pstat = _pour_spacing(pours, pads, lines, pk)
+        lim = C['pour_clear_min']
+        for rid, title, hit, n_linked, n_unknown, unit, act in (
+                ('pour_trace', '铺铜到异网走线', bt, pstat['linked_t'], pstat['unknown_t'],
+                 '走线', '把这段线挪开，或给这块皮把 anti-pad 挖大'),
+                ('pour_pad', '铺铜到异网焊盘', bp, pstat['linked_p'], pstat['unknown_p'],
+                 '焊盘', '缩焊盘、给这块皮把 anti-pad 挖大，或把焊盘挪开')):
+            extra = ('；另有 %d 段%s连在铜上（同网汇流，不计间距）' % (n_linked, unit)
+                     if n_linked else '')
+            unk = ('；%d 个%s没有网络名，仍按距离判' % (n_unknown, unit) if n_unknown else '')
+            if hit is None:
+                F.append(Finding(rid, title, 'dfm', 'info', 'pour',
+                                 '%d 块铺铜：%.1f mm 内没有未相连的%s%s%s'
+                                 % (pstat['pours'], PC_CAP * geom.MIL, unit, extra, unk),
+                                 None, lim, '',
+                                 evidence=['距离按边到边：铺铜 = 多边形边界，走线减半个线宽，'
+                                           '焊盘用胶囊/矩形近似；搜索上限 %.0f mil' % PC_CAP],
+                                 count=pstat['pours']))
+                continue
+            d, obj, pour, at = hit
+            m = _mm(d)
+            sev = 'fail' if m < lim else 'info'
+            bad = sev == 'fail'
+            nd = lim - m if bad else None
+            F.append(Finding(rid, title, 'dfm', sev, 'pour',
+                             '最小 %.3f mm @ %s ↔ %s（下限 %.3f mm）%s%s'
+                             % (m, obj, pour['label'], lim, extra, unk),
+                             m, lim, '%s ↔ %s' % (obj, pour['label']),
+                             at=[at], need=nd,
+                             hint=_hint(nd, '%s 与 %s 之间让开 %s mil：%s'
+                                        % (obj, pour['label'], _mil(nd), act)) if bad else '',
+                             evidence=['距离按边到边：铺铜 = 多边形边界，走线减半个线宽，'
+                                       '焊盘用胶囊/矩形近似',
+                                       '网络不反推：0 距离视为同网汇流（热焊盘辐条就是这样），'
+                                       '0 < 距离 < 下限按异网判'],
+                             count=pstat['pours']))
 
     # --- 焊盘边到线边 ---
     # 原来是 焊盘×走线 全遍历（1616×3664 = 592 万次 pad_seg_dist，实测占 87% 时间）。
@@ -1087,22 +1299,24 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     # ——否则"全绿"会被读成"铜皮也没问题"。
     psrc = _pour_src(data)
     if psrc == 'none':
-        pv = ('未查 铺铜到板边、无铜孔是否落在铜里 —— 这个数据源不导铺铜'
-              '（EDA 私有导出只有焊盘/走线/过孔），要用 Gerber 包或 ODB++ 才看得到铜皮')
+        pv = ('未查 铺铜到板边、无铜孔是否落在铜里、铺铜与异网走线/焊盘的间距'
+              ' —— 这个数据源不导铺铜（EDA 私有导出只有焊盘/走线/过孔），'
+              '要用 Gerber 包或 ODB++ 才看得到铜皮')
     elif psrc == 'empty':
-        pv = ('已查 铺铜：这个数据源能解析铺铜多边形，但这块板上没有铺铜区')
+        pv = '已查 铺铜：这个数据源能解析铺铜多边形，但这块板上没有铺铜区'
     else:
         negs = [p for p in pours if p['neg']]
         # 直接复用 pour_edge 已经算好的那一块：这里再 min 一遍会因为两块铺铜的
         # 距离只差浮点末位而选出**另一块**，两行报出不同的名字（实测踩过）。
-        pv = ('已查 铺铜到板边（%d 块，最小 %.3f mm @ %s）、无铜孔是否落在铜里'
+        pv = ('已查 铺铜到板边（%d 块，最小 %.3f mm @ %s）、无铜孔是否落在铜里、'
+              '铺铜与异网走线/焊盘的间距（边到边，负片跳过）'
               % (len(pours), pour_row[2], pour_row[1]['label']))
         if negs:
-            pv += ('；含负片图元（%%LPC）%d 块，按正片近似——"孔在铜里"这一项对它们不查'
+            pv += ('；含负片图元（%%LPC）%d 块，按正片近似——"孔在铜里"与间距两项对它们不查'
                    % len(negs))
     F.append(Finding('pour_scope', '铺铜检查范围', 'dfm', 'info', 'edge',
-                     '%s。未查 铺铜与走线/焊盘的间距（铺铜是面，现有间距规则按线段算，'
-                     '要按多边形成对求距离）、铺铜面积对成本的影响（只算面积推不出铜重与报价）'
+                     '%s。未查 两块铺铜之间的间距（同层异网铜皮要先判网络，当前不反推）、'
+                     '铺铜面积对成本的影响（粗估按板框面积，不算铜重）'
                      % pv,
                      None, None, '',
                      evidence=['铺铜判据是「G36/G37 多边形 + 与它重合的描边环」：'

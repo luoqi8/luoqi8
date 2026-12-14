@@ -15,6 +15,7 @@ REQUIRED = [
     'edge_cnc', 'edge_vcut',
     'slot_plated_min', 'slot_npth_min',
     'mask_bridge_min', 'mask_bridge_hard',
+    'pour_clear_min',
 ]
 
 # 可选字段的兜底（仅影响判定措辞，不影响工艺数值）
