@@ -9,9 +9,9 @@
  "expect": {
   "counts": {
    "fail": 2,
-   "warn": 7,
+   "warn": 8,
    "drc": 0,
-   "dfm": 19
+   "dfm": 20
   },
   "rules": {
    "silk_on_pad": "fail",
@@ -26,7 +26,8 @@
    "edge_copper": "warn",
    "npth_void_min": "warn",
    "via_annular_min": "info",
-   "trace_width": "info"
+   "trace_width": "info",
+   "comp_mount_clear": "warn"
   },
   "silk_hits_min": 7,
   "claim": "原生 DRC 0 违规，但 DFM 查出 7 处丝印压盘、器件距板边 0.72mm（贴片机夹边会撞）、12 对器件间距不足——DRC 结构上不做这些检查，钢网开孔与贴装两类它更一条都不查。",

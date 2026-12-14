@@ -9,9 +9,9 @@
  "expect": {
   "counts": {
    "fail": 8,
-   "warn": 3,
+   "warn": 4,
    "drc": 3,
-   "dfm": 19
+   "dfm": 20
   },
   "rules": {
    "via_annular_min": "fail",
@@ -25,7 +25,8 @@
    "tht_smd_gap": "warn",
    "stencil_area_ratio": "info",
    "stencil_aspect_ratio": "info",
-   "via_hole_min": "info"
+   "via_hole_min": "info",
+   "comp_mount_clear": "warn"
   },
   "covered_rules": [
    "via_hole_min",

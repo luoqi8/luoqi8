@@ -40,6 +40,8 @@ jobs:
         run: python tests/run_recheck.py
       - name: 受限自动修复（白名单/补铜锁焊环/逐字节回滚/归因重放/拒绝写回原工程）
         run: python tests/run_repair.py
+      - name: 成本粗估与 2D 结构（拼板手算对齐 / 刻度单调 / 起步价托底 / 同面重叠分级 / 跨面不判 / 安装孔让位）
+        run: python tests/run_cost.py
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3

@@ -72,10 +72,16 @@ def _mm(v):
 
 
 def _ref(p):
-    """焊盘引用：有元件位号就写 J1.4，只有编号就写 P54（Gerber 里没有位号）。"""
+    """焊盘引用：有元件位号就写 J1.4，只有编号就写 P54（Gerber 里没有位号）。
+
+    位号和编号相同（安装孔 MH1 的 d 和 num 都是 'MH1'）时只写一遍：
+    'MH1.MH1' 读起来像两级编号，实际是同一个孔。
+    """
     d = (p.get('d') or '').strip()
-    n = p.get('num') or ''
-    return ('%s.%s' % (d, n)) if d else str(n)
+    n = str(p.get('num') or '')
+    if d and d == n:
+        return d
+    return ('%s.%s' % (d, n)) if d else n
 
 
 def _mil(v_mm):
@@ -262,6 +268,11 @@ def _comps(pads):
             ys += [y0, y1]
         out.append({'d': d, 'x0': min(xs), 'y0': min(ys), 'x1': max(xs), 'y1': max(ys),
                     'n': len(ps), 'tht': any(p.get('hole') for p in ps),
+                    # 器件在哪一面：焊盘层号 1/2 是单面，12/13 是通孔（两面都有）。
+                    # 2D 重叠只在**同面**才成立：一面一颗叠着放是合法的双面布局，
+                    # 没有高度数据就判不了，跨面重叠只留档不报。
+                    'lay': ('both' if ({p.get('layer') for p in ps} & {12, 13})
+                            else min(p.get('layer') for p in ps if p.get('layer'))),
                     'holes': [p for p in ps if p.get('hole')]})
     out.sort(key=lambda c: c['d'])
     return out
@@ -950,6 +961,88 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                              evidence=['只按插件脚与贴片器件包围盒量；判定依据是"能否整板波峰焊"，'
                                        '不是能不能做']))
 
+    # --- 2D 结构：器件本体重叠 / 器件压安装孔 ---
+    # 上面 comp_gap 量的是"两者之间还留多少"，这两条量的是"有没有真撞上"。
+    # 为什么都只按 2D 判：导出里没有器件高度，3D 干涉做不了；但"同面本体叠在一起"
+    # 和"螺丝头压到器件"这两件事不需要高度就能定，报告里把口径写清楚即可。
+    if smt and comps:
+        # 重叠只按**同面**成立：一面一颗背靠背是合法双面布局，跨面只计数留档。
+        # 精度边界：本体用焊盘包围盒近似（导出没有本体外形），包围盒相交 ≠ 一定干涉
+        # （斜放/异形本体四角会虚占），所以只有叠进去一大块才判 fail，其余 warn 要人看图。
+        ov, cross = [], 0
+        for i in range(len(comps)):
+            for j in range(i + 1, len(comps)):
+                a, b = comps[i], comps[j]
+                w = min(a['x1'], b['x1']) - max(a['x0'], b['x0'])
+                h = min(a['y1'], b['y1']) - max(a['y0'], b['y0'])
+                if w <= 0 or h <= 0:
+                    continue
+                if a['lay'] != 'both' and b['lay'] != 'both' and a['lay'] != b['lay']:
+                    cross += 1
+                    continue
+                sa = (a['x1'] - a['x0']) * (a['y1'] - a['y0'])
+                sb = (b['x1'] - b['x0']) * (b['y1'] - b['y0'])
+                ov.append((w * h, w * h / max(min(sa, sb), 1.0), a, b))
+        if ov:
+            ov.sort(key=lambda t: (-t[1], -t[0]))
+            area, ratio, a, b = ov[0]
+            am = area * (geom.MIL ** 2)
+            sev = 'fail' if ratio >= 0.25 else 'warn'
+            why = (' —— 小的一颗本体被盖掉 %.0f%%' % (ratio * 100) if ratio >= 0.25
+                   else ' —— 包围盒相交（本体可能斜放，需看图确认）')
+            F.append(Finding('comp_overlap', '器件本体重叠', 'dfm', sev, 'place',
+                             '%d 对同面器件的本体包围盒相交，最重 %s ↔ %s 重叠 %.2f mm²（%.0f%%）%s%s'
+                             % (len(ov), a['d'], b['d'], am, ratio * 100, why,
+                                ('；另有 %d 对跨面堆叠（无高度数据，不判）' % cross)
+                                if cross else ''),
+                             None, None, '%s ↔ %s' % (a['d'], b['d']),
+                             at=[[(max(a['x0'], b['x0']) + min(a['x1'], b['x1'])) / 2.0,
+                                  (max(a['y0'], b['y0']) + min(a['y1'], b['y1'])) / 2.0]],
+                             count=len(ov),
+                             hint='把 %s 与 %s 分开：本体占位是硬约束——转 90°、换小封装，'
+                                  '或把其中一颗挪到另一面' % (a['d'], b['d']),
+                             evidence=['本体按焊盘包围盒近似（导出不含本体外形与高度）；'
+                                       '跨面重叠不算问题，只留档']))
+        elif cross:
+            F.append(Finding('comp_overlap', '器件本体重叠', 'dfm', 'info', 'place',
+                             '同面没有本体相交；%d 对跨面器件包围盒有重叠（无高度数据，不判）'
+                             % cross,
+                             None, None, '',
+                             evidence=['双面布局允许"背靠背"，能不能叠取决于器件高度']))
+
+        # 安装孔让位：M2 铜柱头 Ø4.5 mm，扣掉孔半径后孔边外 1.2 mm 内不该压器件本体。
+        # 没有高度数据，但"螺丝头会撞到器件"是 2D 就能定的（孔边 → 器件包围盒）。
+        mount = [p for p in pads if p.get('hole') and not p.get('metal', True)]
+        keep = float(smt.get('mount_keepout', 1.2))
+        mh = None
+        for p in mount:
+            r = geom.hole_dim(p['hole']) / 2.0
+            for c in comps:
+                dx = max(c['x0'] - p['x'], 0.0, p['x'] - c['x1'])
+                dy = max(c['y0'] - p['y'], 0.0, p['y'] - c['y1'])
+                d = _mm(math.hypot(dx, dy) - r)      # 孔边 → 器件本体
+                if mh is None or d < mh[0]:
+                    mh = (d, p, c)
+        if mh:
+            d, hp, c = mh
+            sev = 'fail' if d < 0 else ('warn' if d < keep else 'info')
+            bad = sev in ('fail', 'warn')
+            nd = keep - d if bad else None
+            F.append(Finding('comp_mount_clear', '安装孔让位', 'dfm', sev, 'place',
+                             '%s（Ø%.2f）孔边到最近器件 %s %.3f mm%s'
+                             % (_ref(hp), _mm(geom.hole_dim(hp['hole'])), c['d'], d,
+                                ' —— 器件本体压住孔边，螺丝/铜柱装不进去' if d < 0
+                                else (' —— 螺柱头 Ø4.5 会顶到器件' if bad else '')),
+                             d, keep, '%s ↔ %s' % (_ref(hp), c['d']),
+                             at=[[hp['x'], hp['y']],
+                                 [(c['x0'] + c['x1']) / 2.0, (c['y0'] + c['y1']) / 2.0]],
+                             need=nd,
+                             hint=_hint(nd, '%s 周围让出 %s mil（从孔边起算 %.1f mm），'
+                                            '或换小一号螺柱'
+                                        % (_ref(hp), _mil(nd), keep)) if bad else '',
+                             evidence=['安装孔按"无铜孔"认；让位值是 M2 铜柱头 Ø4.5 mm '
+                                       '扣掉孔半径后的经验值（装配档案 mount_keepout）']))
+
     # --- 钢网与贴装的检查范围（明说查了什么、没查什么） ---
     # 和 inner_scope 同一个原则：报告里必须能读出"这行结论覆盖到哪"。
     # 缺数据时不是静默少几条，而是留一行写着为什么没查。
@@ -957,9 +1050,10 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         st = ('已查 面积比/宽厚比（%s，按钢网厚 %.2f mm 折算）' % (osrc, thk)
               if opens else '未查 面积比/宽厚比 —— %s' % osrc)
         if comps:
-            pl = ('已查 器件间距/器件到板边/插件-贴片（%d 个器件，按位号聚合）' % len(comps))
+            pl = ('已查 器件间距/器件到板边/插件-贴片/本体2D重叠/安装孔让位'
+                  '（%d 个器件，按位号聚合）' % len(comps))
         else:
-            pl = ('未查 器件间距/器件到板边/插件-贴片 —— 数据里没有位号'
+            pl = ('未查 器件间距/器件到板边/插件-贴片/本体2D重叠/安装孔让位 —— 数据里没有位号'
                   '（Gerber 包不带器件信息，需要 EDA 导出的四件套）')
         F.append(Finding('smt_scope', '钢网与贴装范围', 'dfm', 'info', 'place',
                          '钢网：%s；贴装：%s。两者都未查 器件高度与 3D 干涉、拼板间碰撞、'

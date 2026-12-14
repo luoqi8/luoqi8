@@ -7,7 +7,7 @@
 """
 import argparse, json, os, sys
 
-from . import geom, dfm, drc, merge, profiles, render
+from . import geom, dfm, drc, merge, profiles, render, cost
 from .core import Report
 
 
@@ -100,6 +100,9 @@ def main(argv=None):
 
     for f in dfm.run(data, caps, a.silk):
         rep.add(f)
+    # 成本粗估挂在 report.meta 上（不是 Finding）：它不是一个"问题"，
+    # 而是一把尺子——改完能看出价格往哪边走、哪一项在推高。
+    rep.meta['cost'] = cost.estimate(data, caps, pmeta)
 
     if a.drc:
         raw = json.load(open(a.drc, encoding='utf-8'))

@@ -147,6 +147,10 @@ class Report:
                      if f.covered_by == '' and (f.severity in ('fail', 'warn'))]
             if blind:
                 out.append('DRC 盲区明细：' + '、'.join(blind))
+        cost_txt = _cost_text(self.meta.get('cost'))
+        if cost_txt:
+            out.append('')
+            out.append(cost_txt)
         return '\n'.join(out)
 
     def coverage(self):
@@ -208,4 +212,59 @@ class Report:
         else:
             L.append('> DFM 独立检出 %d 项：其中 %d 项 DRC 亦能检出，%d 项为 DRC 盲区。'
                      % (cov['dfm_total'], cov['both'], cov['dfm_only']))
+        L.extend(_cost_md(self.meta.get('cost')))
         return '\n'.join(L)
+
+
+# ---- 成本粗估的两行渲染（text / markdown） ----
+# 放在 core 里而不是 core 去 import cost：cost 依赖 dfm（层数/孔），
+# core 被所有人依赖，反着引会成环。所以这里只认 meta['cost'] 这个 dict，
+# 长什么样由 cost.estimate() 决定 —— core 只负责排版。
+
+def _cost_text(c):
+    if not c:
+        return ''
+    u, p, pn = c.get('unit') or {}, c.get('parts') or {}, c.get('panel') or {}
+    if not u:
+        return ''
+    L = ['成本粗估（不是报价）']
+    L.append('  单片 ¥%.0f – ¥%.0f（中点 ¥%.0f）· %.1f cm² · %d 层 · %d 孔'
+             % (u.get('low', 0), u.get('high', 0), u.get('mid', 0),
+                c.get('area_cm2', 0), c.get('layers', 0), c.get('holes', 0)))
+    L.append('  分解 面积 ¥%.2f · 钻孔 ¥%.2f · 工艺倍率 ×%.2f · 起步价 ¥%.0f 托底'
+             % (p.get('area', 0), p.get('drill', 0), p.get('factor', 1), p.get('floor', 0)))
+    if pn.get('fits'):
+        L.append('  拼板 %.0f×%.0f 面板可排 %d 片（%d×%d，%d°），利用率 %.0f%%'
+                 % (pn['panel'][0], pn['panel'][1], pn['n'], pn['cols'], pn['rows'],
+                    pn['rot'], pn['util'] * 100))
+    for d in c.get('drivers') or []:
+        L.append('  · %s' % d)
+    L.append('  口径 %s' % c.get('caveat', ''))
+    return '\n'.join(L)
+
+
+def _cost_md(c):
+    if not c:
+        return []
+    u, p, pn = c.get('unit') or {}, c.get('parts') or {}, c.get('panel') or {}
+    if not u:
+        return []
+    L = ['', '### 成本粗估（不是报价）', '', '| 项 | 值 |', '|---|---|']
+    L.append('| 单片 | ¥%.0f – ¥%.0f（中点 ¥%.0f） |'
+             % (u['low'], u['high'], u['mid']))
+    L.append('| 板 | %s · %.1f cm² · %d 层 · %d 孔 |'
+             % (c.get('size', ''), c.get('area_cm2', 0), c.get('layers', 0), c.get('holes', 0)))
+    L.append('| 分解 | 面积 ¥%.2f · 钻孔 ¥%.2f · 工艺倍率 ×%.2f · 起步价 ¥%.0f |'
+             % (p['area'], p['drill'], p['factor'], p['floor']))
+    if pn.get('fits'):
+        L.append('| 拼板 | %.0f×%.0f 面板可排 %d 片（%d×%d，%d°），利用率 %.0f%% |'
+                 % (pn['panel'][0], pn['panel'][1], pn['n'], pn['cols'], pn['rows'],
+                    pn['rot'], pn['util'] * 100))
+    L.append('')
+    for d in c.get('drivers') or []:
+        L.append('- %s' % d)
+    if c.get('drivers'):
+        L.append('')
+    L.append('> %s（系数档案 `%s`）'
+             % (c.get('caveat', ''), (c.get('model') or {}).get('id', '')))
+    return L

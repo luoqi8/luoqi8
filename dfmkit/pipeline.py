@@ -10,7 +10,7 @@
 """
 import json, os
 
-from . import geom, dfm, drc, merge, profiles
+from . import geom, dfm, drc, merge, profiles, cost
 from .cli import load_data
 from .core import Report
 
@@ -87,6 +87,10 @@ def analyse(gdir, drc_path=None, silk=None, name='project', profile=None,
         df, state, total = drc.load(json.load(open(drc_path, encoding='utf-8')))
         rep.meta['drc'] = {'state': state, 'total': total}
         rep.findings = merge.merge(df, rep.findings)
+
+    # 成本粗估：挂在 meta 上（不是 Finding）——它不是一个"问题"，
+    # 而是一把尺子：改完能看出价格往哪边走、哪一项在推高。
+    rep.meta['cost'] = cost.estimate(data, caps, pmeta)
     return rep, data
 
 

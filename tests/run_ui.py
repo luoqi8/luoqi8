@@ -58,7 +58,7 @@ def main():
     rows = []
 
     full = collect(CASE)
-    r, f1 = check('case3', full, {'counts': {'fail': 8, 'warn': 3}, 'blind': 8, 'drc_total': 54})
+    r, f1 = check('case3', full, {'counts': {'fail': 8, 'warn': 4}, 'blind': 9, 'drc_total': 54})
     rows.append(('整套数据', len(full), r['counts']['fail'], r['counts']['warn'], r['blind'],
                  'PASS' if not f1 else 'FAIL'))
     if f1:
@@ -87,7 +87,7 @@ def main():
             for rel, data in full:
                 z.writestr(rel, data)
         r3, f3 = check('zip', [('case3.zip', open(zp, 'rb').read())],
-                       {'counts': {'fail': 8, 'warn': 3}, 'blind': 8})
+                       {'counts': {'fail': 8, 'warn': 4}, 'blind': 9})
         rows.append(('zip 包', 1, r3['counts']['fail'], r3['counts']['warn'], r3['blind'],
                      'PASS' if not f3 else 'FAIL'))
     finally:

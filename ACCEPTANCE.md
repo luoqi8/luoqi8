@@ -22,7 +22,7 @@
 | 立项目标 | 判定方式 | 实测 | 状态 |
 |---|---|---|---|
 | 接入 EDA 工程数据，非模拟 | `tools/` 脚本产出 + `cases/` 原始 JSON | 3 个真实工程（含 1 个人为改坏），导出可复现 | ✅ |
-| 识别板厂工艺边界违规 | 19 条规则，阈值外置在档案（板材档 + 装配档） | 见 README §4 | ✅ |
+| 识别板厂工艺边界违规 | 21 条规则，阈值外置在档案（板材档 + 装配档） | 见 README §4 | ✅ |
 | 与原生 DRC 并联而非替代 | `merge.py` 按类别合并，重复项降级 | case3：7 类缺陷中 3 类 DRC 亦报、5 类为盲区 | ✅ |
 | 定位到具体对象 | 每条 Finding 带位号/坐标 | 如 `D1.1, J1.1, J1.2, J1.3, J2.2, SW1.4`；铜皮级指名到块（`铺铜区 #1（底层，1003.1 mm²）`） | ✅ |
 | 工艺可切换 | `profiles/*.json`（板材档与装配档分开，装配档自动叠加） | 双层↔四层切换后 WARN 7→5；钢网厚度换成 0.12 mm 时面积比/宽厚比随之收紧 | ✅ |
@@ -57,6 +57,8 @@
 | 写回可审计、可回滚 | 逐行 diff + sha256 | 742 KB 文件只有 2 行变、每行一个数字；`--revert` 回滚后 sha 与改前逐位一致；拒绝写回原工程（目标=源 直接报错） | ✅ |
 | 复核否决能按条回滚 | 归因 + `.dfmbak` 快照重放 | 被否规则的图元回到原值，保留的改动连补铜一起落上；重放后再整体回滚仍逐字节还原 | ✅ |
 | 真机闭环：改→验→归因→保留干净的 | `out/fix6/repair.md`（LiIon-555-BreathLight） | 第一轮 56 处复核抓到原生 DRC 回归 3 处 → 归因过孔整条撤回 → 二轮已修 1（槽宽 0.500→0.551）新增 0；原工程一个字节未动 | ✅ |
+| 2D 结构真查（本体重叠 / 安装孔让位） | `tests/run_cost.py`：合成器件 + 真工程 | 同面叠 37.5% → FAIL、12.5% → WARN、跨面重叠不判 FAIL（只留档）；安装孔压住本体 FAIL、让位 <1.2mm WARN；**真板命中 MH1 孔边到 R4 仅 0.932 mm** | ✅ |
+| 成本粗估有刻度、标口径 | `tests/run_cost.py`：手算拼板 + 单调性 + 托底 | 41.9×34.3 在 200×150 面板 15 片/81%（与手算一致）；四层 ¥30 > 双层 ¥8；小孔钻孔 ×1.8、3mil 细线板费 ×1.35；小板明说"起步价托底"；报告四处（text/md/json/html）都标"不是报价" | ✅ |
 
 ## 三、三个测试案例（预期结果）
 
@@ -64,9 +66,9 @@
 
 | 案例 | 板子 | 原生 DRC | 本工具 | DRC 覆盖 | DRC 盲区 | 结果 |
 |---|---|---|---|---|---|---|
-| case1 | 555 呼吸灯板 41.9×34.3 mm，31 器件 | 0，passed | FAIL 2 / WARN 7 | 0 | 9 | PASS |
+| case1 | 555 呼吸灯板 41.9×34.3 mm，31 器件 | 0，passed | FAIL 2 / WARN 8 | 0 | 10 | PASS |
 | case2 | 另一工程 94.2×94.4 mm，64 器件，圆弧框 | 1，failed | FAIL 3 / WARN 5 | 0 | 7 | PASS |
-| case3 | 反例板（注入 7 类缺陷） | 54，failed | FAIL 8 / WARN 3 | 3 | 8 | PASS |
+| case3 | 反例板（注入 7 类缺陷） | 54，failed | FAIL 8 / WARN 4 | 3 | 9 | PASS |
 
 case3 的注入清单与命中对照：见 `docs/evidence.md`。
 
@@ -130,6 +132,10 @@ python run.py --case case3 --out out/case3 --recheck out/case3/report.json   # �
 python tests/run_repair.py
 # 真机闭环（需要 EDA；改在副本上，原工程不动，出 repair.md + recheck.md）：
 python run.py --project "/path/to/板.eprj3" --fix --out out/fix --recheck out/real/report.json
+
+# 4k. 成本粗估与 2D 结构（拼板手算对齐 / 刻度单调 / 起步价托底 / 本体重叠分级 / 安装孔让位）
+python tests/run_cost.py
+python run.py --case case1 --out out/case1     # 报告尾段有「成本粗估（不是报价）」
 
 # 5. 单案例、指定工艺档案（不要 HTML）
 python -m dfmkit.cli --dir cases/case3/geometry \

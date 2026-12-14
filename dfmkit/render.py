@@ -101,6 +101,31 @@ def _finding_rows(rep):
     return sorted(rep.findings, key=lambda f: (SEV_ORDER[f.severity], f.source, f.rule_id))
 
 
+def _cost_block(c):
+    """成本粗估那一小块。没有 cost（老快照/关掉了）就整块不出，不留空壳。"""
+    if not c:
+        return ''
+    u = c.get('unit') or {}
+    if not u:
+        return ''
+    p, pn = c.get('parts') or {}, c.get('panel') or {}
+    cell = ('<div class="c-item"><div class="c-k">%s</div><div class="c-v">%s</div></div>')
+    items = ''.join([
+        cell % ('单片粗估', '¥%.0f – %.0f' % (u.get('low', 0), u.get('high', 0))),
+        cell % ('分解（面积 / 钻孔）', '¥%.2f / ¥%.2f' % (p.get('area', 0), p.get('drill', 0))),
+        cell % ('工艺倍率', '×%.2f' % p.get('factor', 1)),
+        cell % ('拼板', ('%d 片 · %.0f%%' % (pn['n'], pn['util'] * 100))
+                if pn.get('fits') else '排不下'),
+    ])
+    drv = ''.join('<li>%s</li>' % _html.escape(d) for d in (c.get('drivers') or []))
+    return ('<div class="cost"><div class="c-h">成本粗估'
+            '<span class="c-tag">不是报价</span></div>'
+            '<div class="c-grid">%s</div>%s'
+            '<div class="c-note">%s</div></div>'
+            % (items, ('<ul>%s</ul>' % drv) if drv else '',
+               _html.escape(c.get('caveat', ''))))
+
+
 def html(rep, data, silk_name=None, command=None):
     out = data['out']
     x0, y0, x1, y1 = out
@@ -219,6 +244,7 @@ def html(rep, data, silk_name=None, command=None):
         'stamp': stamp, 'silk': _html.escape(silk_name or '未提供'),
         'cmd': _html.escape(cmd),
         'n_pads': len(data['pads']), 'n_vias': len(data['vias']), 'n_lines': len(data['lines']),
+        'cost': _cost_block(rep.meta.get('cost')),
     }
 
 
@@ -282,6 +308,18 @@ svg{display:block;width:100%%;height:auto;background:#fbfcfb}
   font-size:11.5px;color:var(--dim)}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:50%%;margin-right:5px;vertical-align:1px}
 .list{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.cost{border:1px solid var(--line);border-radius:6px;background:#fbfcfb;
+  padding:10px 13px;margin-bottom:12px;font-size:12.5px}
+.cost .c-h{font-weight:650;font-size:13px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.cost .c-tag{font-size:10.5px;font-weight:500;color:var(--warn);border:1px solid #e3cf9f;
+  background:#fdf6e5;border-radius:20px;padding:1px 8px}
+.cost .c-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cost .c-item{background:#fff;border:1px solid var(--line);border-radius:5px;padding:6px 9px}
+.cost .c-k{font-size:11px;color:var(--dim)}
+.cost .c-v{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.cost ul{margin:8px 0 0;padding-left:18px;color:#3a4642}
+.cost li{margin:1px 0}
+.cost .c-note{margin-top:7px;color:var(--dim);font-size:11.5px}
 .filters{display:flex;flex-wrap:wrap;gap:7px;padding:10px 13px;border-bottom:1px solid var(--line)}
 .chip{font-size:12px;padding:3px 10px;border:1px solid var(--line);border-radius:20px;
   background:#fbfcfb;color:#46514d;cursor:pointer;user-select:none}
@@ -356,6 +394,7 @@ footer code{background:#eef1ef;padding:2px 6px;border-radius:3px;font-size:11px;
     </div>
   </div>
   <div class="list">
+%(cost)s
     <div class="filters">
       <span class="chip on" data-f="all">全部</span>
       <span class="chip" data-f="fail">只看 FAIL</span>
