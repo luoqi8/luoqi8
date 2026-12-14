@@ -22,7 +22,7 @@ jobs:
         run: python -m dfmkit.cli --list-profiles
       - name: 检测台自检（上传链路：整套 / 仅几何 / zip / Gerber 包）
         run: python tests/run_ui.py
-      - name: 交叉验证 case3（反例板，15 条规则应逐条一致；钢网两项两条链同值）
+      - name: 交叉验证 case3（反例板，16 条规则应逐条一致；钢网两项两条链同值）
         run: python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
       - name: 交叉验证 case1（另一块真实板，允许 3 条已归因差异）
         run: python tools/crosscheck.py cases/case1/geometry cases/case1/gerber/Gerber.zip --tolerate=3
@@ -34,6 +34,8 @@ jobs:
         run: python tests/run_mask.py
       - name: 钢网与贴装（面积比/宽厚比/器件间距/到板边/插件-贴片，含缺数据明说不查）
         run: python tests/run_paste.py
+      - name: 铺铜对象化（铜皮点名到块、数值不漂、孔落进铜里必红、负片让路、EDA 侧写「未查」）
+        run: python tests/run_pour.py
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3

@@ -11,7 +11,7 @@
    "fail": 8,
    "warn": 3,
    "drc": 3,
-   "dfm": 18
+   "dfm": 19
   },
   "rules": {
    "via_annular_min": "fail",

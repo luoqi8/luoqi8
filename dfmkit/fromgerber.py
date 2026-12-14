@@ -215,8 +215,7 @@ def load_package(path, use_bottom=True):
 
     # ---- 顶层铜 ----
     top = gerber.parse_gerber(roles['top_copper'])
-    if top.regions:
-        notes.append('顶层铜含 %d 个铺铜区（region），已跳过其间距检查' % len(top.regions))
+    pours = []
     for n in top.note:
         notes.append('顶层铜：' + n)
 
@@ -306,16 +305,21 @@ def load_package(path, use_bottom=True):
 
     # ---- 走线 ----
     lines, pour = _collect_lines(top, 1)
+    pours += _build_pours(top, 1, pour)
     if pour:
         notes.append('顶层铜有 %d 段是铺铜轮廓描边：算间距时算铜，但不计入"最细线宽"'
                      % len(pour))
     if use_bottom and 'bot_copper' in roles:
         bot = gerber.parse_gerber(roles['bot_copper'])
         if bot.regions:
-            notes.append('底层铜含 %d 个铺铜区（region），已跳过' % len(bot.regions))
+            # 以前这里写的是"已跳过"：那时铺铜没有身份，只能丢掉多边形、留描边。
+            # 现在它升成了对象（_build_pours），这几个区域一条都不会丢。
+            notes.append('底层铜含 %d 个铺铜区（region），已升成铺铜对象'
+                         % len(bot.regions))
         bl, bp = _collect_lines(bot, 2)
         lines += bl
         pour += bp
+        pours += _build_pours(bot, 2, bp)
         if bp:
             notes.append('底层铜有 %d 段是铺铜轮廓描边：算间距时算铜，但不计入"最细线宽"'
                          % len(bp))
@@ -348,6 +352,7 @@ def load_package(path, use_bottom=True):
         il, ip = _collect_lines(L, lay)
         lines += il
         pour += ip
+        pours += _build_pours(L, lay, ip)
         inner_meta.append({'label': '内层%d' % (i + 1),
                            'name': os.path.basename(p),
                            'lay': lay,
@@ -455,6 +460,9 @@ def load_package(path, use_bottom=True):
         'source': 'gerber',
         # 铺铜轮廓描边（闭合环）。是铜，但不是走线：只用来把描边排除在"最细线宽"之外
         'pour_segs': pour,
+        # 铺铜区对象：{'poly','bbox','w','lay','area','segs','neg','label'}
+        # 一块铜皮的**身份**。只有它才能回答"无铜孔是在铜里还是在铜外""最近那块铜是哪块"
+        'pours': pours,
         # 内层清单（每层：label/name/lay/segs/pours）。规则层据此报"内层检查范围"
         'inner': inner_meta,
         # 钢网开口（每面一份，flash + region 包围盒，坐标 mil）。没有钢网层时两面都空
@@ -463,6 +471,79 @@ def load_package(path, use_bottom=True):
         'silk_path': roles.get('top_silk'),
     }
     return data, notes
+
+
+def _poly_area(poly):
+    """多边形面积（输入什么单位就输出什么单位的平方）。鞋带公式。"""
+    a = 0.0
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        a += x1 * y2 - x2 * y1
+    return abs(a) / 2.0
+
+
+def _build_pours(layer, lay_id, pour_segs):
+    """把一个铜层上的 G36/G37 多边形升成「铺铜区」对象。
+
+    为什么要有这一步：以前铺铜只是"一堆描边线段 + 几个包围盒"。线段能回答
+    "铜离板边多远"（所以那些数字一直是对的），但回答不了两个问题：
+      · 这个无铜孔是**落在铜里**、还是仅仅离边界近？——孔在包围盒里但落在挖空
+        处是常态，只有多边形才能判；
+      · 报告里的"最近铜"到底是哪块铜皮？——线段没有身份，只能说"走线 (12,405)"。
+    升级之后，条目能指名"铺铜区 #2（顶层，6.0×5.8 mm）"，图上也能画出来。
+
+    判定"这是铺铜"的判据是：**有与它重合的描边环**（`_split_pour` 认出来的
+    闭合环，逐端点度数为 2）。只有填充没有描边的多边形是"多边形焊盘"，不是铺铜，
+    不能给它安一条"铺铜到板边"的条目——那样会把每个异形焊盘都算成铜皮。
+
+    描边按"落在哪个最小区域里"分配：铺铜包围盒互相嵌套是常态（大 GND 皮包住
+    几块小铜），只按"在包围盒内"分会让大皮把别人的描边全吃掉。
+    """
+    if not layer.region_polys or not pour_segs:
+        return []
+    polys = [[(p[0] * MM2MIL, p[1] * MM2MIL) for p in poly] for poly in layer.region_polys]
+    bbs = []
+    for poly in polys:
+        xs = [p[0] for p in poly]
+        ys = [p[1] for p in poly]
+        bbs.append((min(xs), min(ys), max(xs), max(ys)))
+    order = sorted(range(len(polys)), key=lambda i: (bbs[i][2] - bbs[i][0]) * (bbs[i][3] - bbs[i][1]))
+    mine = dict((i, []) for i in order)
+    tol = 2.0                      # mil
+    for s in pour_segs:
+        for i in order:            # 小区域优先：嵌套时描边归最里面那块
+            x0, y0, x1, y1 = bbs[i]
+            if all(x0 - tol <= p[0] <= x1 + tol and y0 - tol <= p[1] <= y1 + tol
+                   for p in s[:2]):
+                mine[i].append(s)
+                break
+    out = []
+    for i in order:
+        if not mine[i]:
+            continue               # 只有填充、没有描边的多边形：多边形焊盘，不是铺铜
+        w = max(s[2] for s in mine[i])
+        x0, y0, x1, y1 = bbs[i]
+        area = _poly_area([(p[0] * geom.MIL, p[1] * geom.MIL) for p in polys[i]])
+        out.append({
+            'poly': polys[i],              # mil，闭合与否都接受（按环处理）
+            'bbox': bbs[i],
+            'w': w,                        # 描边笔宽 mil：铜边界 = 中心线外扩 w/2
+            'lay': lay_id,
+            'area': area,                  # mm²
+            'segs': len(mine[i]),
+            # 负片图元（%LPC）存在时，"孔落在铜里"不可信——按正片近似会把挖空处
+            # 也当成铜。这个标记一路带到规则层，让那条判定改为"不查"
+            'neg': bool(getattr(layer, 'lpc', 0)),
+        })
+    for k, p in enumerate(out):
+        p['label'] = '%s #%d（%s，%.1f mm²）' % ('铺铜区', k + 1, _lay_name(lay_id), p['area'])
+    return out
+
+
+def _lay_name(n):
+    return '顶层' if n == 1 else ('底层' if n == 2 else '内层%d' % (n - 2))
 
 
 def _split_pour(segs, regions, tol=0.05):

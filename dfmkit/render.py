@@ -110,6 +110,13 @@ def html(rep, data, silk_name=None, command=None):
 
     # --- 图元层 ---
     lines_svg, pads_svg, vias_svg = [], [], []
+    # 铺铜画在走线**下面**（它本来就是底噪）：一块皮一个 path，fill-rule=evenodd
+    # 让同一块皮里的挖空环自动成为洞。EDA 私有导出不导铺铜，这里就是空表。
+    pours_svg = []
+    for p in (data.get('pours') or ()):
+        d = 'M' + ' L'.join('%.2f %.2f' % (x, fy(y)) for (x, y) in p['poly']) + ' Z'
+        pours_svg.append('<path class="pour lay-%d" fill-rule="evenodd" d="%s"><title>%s</title></path>'
+                         % (p['lay'], d, _html.escape(p['label'])))
     for (a, b, w, lay, net) in data['lines']:
         cls = 'tr tr-t' if lay == 1 else 'tr'
         lines_svg.append('<line class="%s" x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke-width="%.2f"/>'
@@ -206,6 +213,7 @@ def html(rep, data, silk_name=None, command=None):
         'vb': '%.2f %.2f %.2f %.2f' % (x0 - pad, -pad, W + 2 * pad, H + 2 * pad),
         'board_path': outline_path(data.get('outline') or [], fy),
         'lines': ''.join(lines_svg), 'pads': ''.join(pads_svg), 'vias': ''.join(vias_svg),
+        'pours': ''.join(pours_svg),
         'marks': ''.join(marks), 'links': ''.join(link_lines),
         'items': ''.join(items),
         'stamp': stamp, 'silk': _html.escape(silk_name or '未提供'),
@@ -250,6 +258,8 @@ svg{display:block;width:100%%;height:auto;background:#fbfcfb}
 .board{fill:var(--board);stroke:var(--board-line);stroke-width:6}
 .tr{stroke:var(--copper);stroke-linecap:round;stroke-linejoin:round;opacity:.95}
 .tr-t{stroke:#3fa578}
+.pour{fill:var(--copper);stroke:none;opacity:.22}
+.pour.lay-2{opacity:.13}
 .pad polygon,.pad ellipse{fill:var(--gold);stroke:#a8862f;stroke-width:1}
 .pad rect{fill:var(--board);stroke:#0a3a28;stroke-width:1}
 .pad circle{fill:var(--board)}
@@ -327,6 +337,7 @@ footer code{background:#eef1ef;padding:2px 6px;border-radius:3px;font-size:11px;
     <div class="vh"><span class="t">板框俯视图</span><span class="h">点击右侧条目定位</span></div>
     <svg viewBox="%(vb)s" xmlns="http://www.w3.org/2000/svg">
       <path class="board" d="%(board_path)s"/>
+      <g class="pours">%(pours)s</g>
       <g class="trs">%(lines)s</g>
       <g class="vias">%(vias)s</g>
       <g class="pads">%(pads)s</g>
@@ -336,6 +347,7 @@ footer code{background:#eef1ef;padding:2px 6px;border-radius:3px;font-size:11px;
     <div class="legend">
       <span><i style="background:var(--board)"></i>板框</span>
       <span><i style="background:var(--copper)"></i>走线</span>
+      <span><i style="background:var(--copper);opacity:.35"></i>铺铜</span>
       <span><i style="background:var(--gold)"></i>焊盘/过孔</span>
       <span><i style="background:var(--fail)"></i>FAIL</span>
       <span><i style="background:var(--warn)"></i>WARN</span>

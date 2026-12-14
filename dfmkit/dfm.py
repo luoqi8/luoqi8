@@ -274,6 +274,67 @@ def _box_gap(a, b):
     return math.hypot(dx, dy)
 
 
+def _pours(data):
+    """铺铜区清单（mil）。EDA 私有导出**不导铺铜**（只给走线/焊盘/过孔），所以那边是空的。
+
+    空表不等于"没有铺铜"：等于"这个数据源看不到铺铜"。报告里用 pour_scope 写明。
+    """
+    return data.get('pours') or []
+
+
+def _pour_keys(data):
+    """铺铜描边的那批线段（按 (a,b,w,lay) 认）。它们是铜、但不是走线：
+
+    拿它们当走线会得出"这块板最细 8 mil"（其实是导出笔宽），
+    报"铜到板边 0.2565 fail"时又该算它们（它们就是铜皮的边界）。
+    所以不是"排除"，而是"归到铺铜对象名下"。
+    """
+    return set(tuple(l[:4]) for l in (data.get('pour_segs') or ()))
+
+
+def _pour_src(data):
+    """铺铜数据的来源：'none' 这个数据源不导铺铜 / 'empty' 支持但板上没有 / 'ok' 有。
+
+    为什么不是只看 `_pours(data)` 空不空：**空表有两种完全不同的含义**。
+    EDA 私有导出（board_final.json）里根本没有铺铜这一项，它是"看不到"；
+    Gerber 包里能解析出来但没有多边形，那是"这块板真没有铺铜"。
+    混成一句"无铺铜"就是把"没查"说成"查过没事"——报告里必须分开写。
+    """
+    if 'pours' not in data:
+        return 'none'
+    return 'ok' if data['pours'] else 'empty'
+
+
+def _pour_near(pour, x, y, r):
+    """粗筛：只为跳过大包围盒，**不参与判定**（必须与逐块精算结果一致）。
+
+    用包围盒到点的距离当**下界**：多边形落在包围盒内，所以
+    盒到点的距离 ≤ 多边形到点的距离。下界减掉笔宽（=铜边界）后仍大于 r，
+    就证明这块铜不可能给出比 r 更小的值，可以放心跳过。
+    点落在盒内时（大 GND 皮包住半块板是常态）一律放行、走精确算法——
+    宁可多算，不能少算。
+    """
+    x0, y0, x1, y1 = pour['bbox']
+    dx = max(x0 - x, x - x1, 0.0)
+    dy = max(y0 - y, y - y1, 0.0)
+    return math.hypot(dx, dy) - pour['w'] / 2.0 <= r
+
+
+def _pour_edge(pour, bx0, by0, bx1, by1):
+    """铺铜到板边：返回 (距离 mil, 命中的那个顶点)。
+
+    只看多边形顶点就够、也是精确的：点到直线的距离是多边形的线性函数，
+    线性函数在多边形上的最小值一定落在顶点上。铜边界 = 中心线外扩 w/2。
+    """
+    w2 = pour['w'] / 2.0
+    best = (1e9, None)
+    for (x, y) in pour['poly']:
+        dd = min(x - bx0, bx1 - x, y - by0, by1 - y) - w2
+        if dd < best[0]:
+            best = (dd, (x, y))
+    return best
+
+
 def run(data, caps, silk_path=None, tol_warn=0.0):
     """返回 Finding 列表。data: {pads, vias, lines, out, pours}"""
     C = caps
@@ -282,6 +343,9 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     vias = data['vias']
     lines = data['lines']
     out = data['out']
+    pk = _pour_keys(data)          # 铺铜描边的线段（按 (a,b,w,lay) 认），全程共享
+    pours = _pours(data)           # 铺铜区对象清单；空表 = 这个数据源看不到铺铜
+    pour_row = None                # (距离 mil, 对象, mm)：最近一块铺铜，供 scope 行复用
     grid = _PadGrid(pads, cell=100.0)     # 只做邻域预筛，判定仍走精确几何
 
     # 网络组的可信度。EDA 私有导出带真网络名，可以直接信；Gerber 里没有网络名，
@@ -397,12 +461,36 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                                     % (wn['num'], mn, C['npth_hole_min'], _mil(C['npth_hole_min']))) if bad else ''))
 
         worst = (1e9, None, None)
+        # 孔整个落在铜里的（单独一条规则，改法完全不同）。
+        # 按**孔**聚合、不是按孔×铜皮：无铜孔是通孔，同一位置在顶层、底层往往
+        # 各有一块铜皮盖着（两层多边形在 2D 上重叠是常态），那是同一个毛病要一起改，
+        # 不是两个毛病——分开数会把 "1 个孔" 报成 "2 处违规"。
+        inside = {}
         for p in npth:
             r = geom.hole_dim(p['hole']) / 2.0
             for (a, b, w, lay, net) in lines:
+                if pk and tuple((a, b, w, lay)) in pk:
+                    continue           # 铺铜描边按铺铜对象算，下面几行
                 dd = geom.seg_pt(p['x'], p['y'], a[0], a[1], b[0], b[1]) - r - w / 2.0
                 if dd < worst[0]:
                     worst = (dd, p, '走线 %s %s %.0f mil' % (net or '-', _lay(lay), w))
+            for pour in pours:
+                # 孔在铜里不是"间距"问题：铜四面围住，量"距离"没有意义，
+                # 交给 npth_in_pour。这里只量"在铜外、但贴得近"。
+                if geom.poly_contains(pour['poly'], p['x'], p['y']):
+                    if not pour['neg']:      # 负片时按正片近似，会把挖空处当成铜，不判
+                        e = inside.get(id(p))
+                        if e is None:
+                            inside[id(p)] = [-(geom.poly_pt_dist(pour['poly'], p['x'], p['y']) - r),
+                                             p, [pour]]
+                        else:
+                            e[2].append(pour)
+                    continue
+                if not _pour_near(pour, p['x'], p['y'], worst[0] + r):
+                    continue
+                dd = geom.poly_pt_dist(pour['poly'], p['x'], p['y']) - pour['w'] / 2.0 - r
+                if dd < worst[0]:
+                    worst = (dd, p, pour['label'])
             for q in pads:
                 if q is p:
                     continue
@@ -422,6 +510,31 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                          hint=_hint(nd, '把 %s 周围的铜（%s）再让开 %s mil：'
                                         '掏铜区半径应 ≥ 孔径/2 + %.2f mm，否则干膜封不住孔、过孔会渗锡'
                                     % (worst[1]['num'], worst[2], _mil(nd), target)) if bad else ''))
+
+        # 无铜孔落在铺铜里：和上面那条**不是同一个毛病**。
+        # 上面量的是"孔离铜有多远"，孔在铜里时这个数没有意义（四面都是铜，
+        # 距离是 0，但"0"读起来像"贴得很近"，实际是"根本没有隔离"）。
+        # 改法也完全不同：不是把孔挪远，而是在铜皮上围绕孔挖一个隔离环。
+        if inside:
+            inside_hits = sorted(inside.values(), key=lambda t: t[0])
+            _ov, ip, ipours = inside_hits[0]
+            lays = '、'.join(sorted(set(_lay(x['lay']) for x in ipours)))
+            names = '、'.join('%s Ø%.2f' % (q['num'], _mm(geom.hole_dim(q['hole'])))
+                              for (_o, q, _x) in inside_hits[:4])
+            more = ' 等 %d 个' % len(inside_hits) if len(inside_hits) > 4 else ''
+            ap = _mm(geom.hole_dim(ip['hole'])) + 2 * C['npth_void_min']
+            F.append(Finding('npth_in_pour', '无铜孔落在铺铜里', 'dfm', 'fail', 'npth',
+                             '%d/%d 个无铜孔整孔落在铜里（%s）：%s%s'
+                             % (len(inside_hits), len(npth), lays, names, more),
+                             0.0, C['npth_void_min'], ip['num'],
+                             at=[[ip['x'], ip['y']]],
+                             evidence=['、'.join(x['label'] for x in ipours)],
+                             need=C['npth_void_min'],
+                             hint='在这块铜皮上围绕 %s 挖出半径 ≥ 孔径/2 + %.2f mm 的隔离环'
+                                  '（anti-pad Ø%.2f mm），或者把它整孔挪出铺铜：'
+                                  '无铜孔没有隔离环时孔壁直接挂铜，喷锡/化金会顺孔渗进板内，'
+                                  '孔口也容易起毛刺'
+                                  % (ip['num'], C['npth_void_min'], ap)))
 
     # --- 槽孔 ---
     slots = [p for p in pads if p['hole'] and p['hole'][0] == 'SLOT']
@@ -451,8 +564,9 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     if lines:
         # 铺铜轮廓描边是铜、但不是走线：那条细线是导出用的笔宽，不是设计线宽。
         # 不排除就会把"这块板最细 8 mil"报到报告上（真实是 12 mil）。
-        pour = set(tuple(l[:4]) for l in (data.get('pour_segs') or ()))
-        cand = [l for l in lines if tuple(l[:4]) not in pour] if pour else lines
+        # 用和"铜到板边"同一套键（_pour_keys）排除——两处各写一份的话，
+        # 迟早有一处漏掉（之前就是这里自己 set(...) 了一份）。
+        cand = [l for l in lines if tuple(l[:4]) not in pk] if pk else lines
         wl = min(cand or lines, key=lambda l: l[2])
         wmin = wl[2]
         mw = _mm(wmin)
@@ -469,13 +583,27 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                                     % (wl[4] or '-', _lay(wl[3]), wmin, _mil(target))) if bad else ''))
 
     # --- 铜到板边 ---
+    # 铺铜的描边不再冒充"走线"：它按铺铜对象参与，报告里才能写出
+    # "铺铜区 #7（顶层，785.3 mm²）离板边 0.256 mm"，而不是"走线 (12.0,405.0) 8 mil"。
+    # 数值不变（同一条中心线、同一个笔宽），变的只是这条铜有没有名字。
     bx0, by0, bx1, by1 = out
+    # 铺铜逐块算一次"到板边"，并按 (距离, label) 排好序。
+    # 两块铜皮的距离可能正好相等（这块板就是 0.2565 / 0.2565），这时谁是"最小"
+    # 必须有一个定死的规则：否则 edge_copper 说"#7 顶层"、pour_edge 说"#1 底层"，
+    # 同一份报告里两行报两块不同的铜、数值还一模一样，读的人会以为算错了。
+    pron = [(_pour_edge(p, bx0, by0, bx1, by1), p) for p in pours]
+    pron.sort(key=lambda t: (t[0][0], t[1]['label']))
     best = (1e9, '', None)
     for (a, b, w, lay, net) in lines:
+        if pk and tuple((a, b, w, lay)) in pk:
+            continue
         dd = min(a[0] - bx0, bx1 - a[0], a[1] - by0, by1 - a[1], b[0] - bx0, bx1 - b[0], b[1] - by0, by1 - b[1]) - w / 2.0
         if dd < best[0]:
             best = (dd, '走线 (%s,%s) %s %.0f mil' % (round(a[0], 1), round(a[1], 1), _lay(lay), w),
                     [a[0], a[1]])
+    for (dd, at), pour in pron:
+        if dd < best[0]:
+            best = (dd, pour['label'], list(at) if at else None)
     for p in pads:
         dd = min(p['x'] - bx0, bx1 - p['x'], p['y'] - by0, by1 - p['y']) - geom.pad_dims(p)[0] / 2
         if dd < best[0]:
@@ -494,6 +622,33 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                                    '；这块板若还要拼板 V-CUT，得收到距边 %.2f mm（再内缩 %s mil）'
                                    % (C['edge_vcut'], _mil(C['edge_vcut'] - me))
                                    if me < C['edge_vcut'] else '')) if bad else ''))
+
+    # --- 铺铜按块点名（到板边 / 分面） ---
+    # edge_copper 报的是"全板最靠边的铜是哪一块"，它可能是一段走线；铺铜一旦比它
+    # 靠边，那条线就被跳过了。铺铜是**面**，靠边意味着整块皮要内缩，改法和挪走线
+    # 不同，所以单独一行把它逐块算清（顶几块、底几块、最小是哪块）。
+    # 判定不在这里重复出：fail 仍由 edge_copper 出，否则同一处毛病数两遍、计数虚高。
+    if pron:
+        ((d0, _at0), p0) = pron[0]
+        m0 = _mm(d0)
+        pour_row = (d0, p0, m0)
+        by_layer = _col.Counter(_lay(p['lay']) for p in pours)
+        split = '、'.join('%s %d 块' % (k, v) for k, v in
+                          sorted(by_layer.items(), key=lambda kv: -kv[1]))
+        tight = (' —— 低于 CNC 下限 %.2f mm，见「铜到板边」' % C['edge_cnc']
+                 if m0 < C['edge_cnc'] else '')
+        F.append(Finding('pour_edge', '铺铜到板边（按块）', 'dfm', 'info', 'edge',
+                         '%d 块铺铜：%s；最近一块离板边 %.3f mm @ %s%s'
+                         % (len(pours), split, m0, p0['label'], tight),
+                         m0, C['edge_cnc'], p0['label'],
+                         need=None,
+                         hint='把 %s 的外形往板内缩 %s mil（整块皮按外形内缩，'
+                              '不是挪走线；内缩后记得补回该块的网络连接）'
+                              % (p0['label'], _mil(C['edge_cnc'] - m0)) if m0 < C['edge_cnc'] else '',
+                         evidence=['距离按多边形顶点算：点到板框距离是多边形上的线性函数，'
+                                   '最小值必落在顶点；铜边界 = 描边中心线外扩半个笔宽 %.1f mil'
+                                   % p0['w']],
+                         count=len(pours)))
 
     # --- 焊盘边到线边 ---
     # 原来是 焊盘×走线 全遍历（1616×3664 = 592 万次 pad_seg_dist，实测占 87% 时间）。
@@ -831,4 +986,32 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                          None, None, '',
                          evidence=['内层铜按「描边算铜、不计线宽」处理，和外层同一套规则'],
                          count=len(inner)))
+
+    # --- 铺铜检查范围（明说查了什么、没查什么） ---
+    # 铺铜是面：报告里"最近铜"能不能点名到块、孔落没落在铜里，取决于数据源
+    # 有没有铜皮多边形。EDA 私有导出没有，这时候必须写"未查"，不能静默少一行
+    # ——否则"全绿"会被读成"铜皮也没问题"。
+    psrc = _pour_src(data)
+    if psrc == 'none':
+        pv = ('未查 铺铜到板边、无铜孔是否落在铜里 —— 这个数据源不导铺铜'
+              '（EDA 私有导出只有焊盘/走线/过孔），要用 Gerber 包或 ODB++ 才看得到铜皮')
+    elif psrc == 'empty':
+        pv = ('已查 铺铜：这个数据源能解析铺铜多边形，但这块板上没有铺铜区')
+    else:
+        negs = [p for p in pours if p['neg']]
+        # 直接复用 pour_edge 已经算好的那一块：这里再 min 一遍会因为两块铺铜的
+        # 距离只差浮点末位而选出**另一块**，两行报出不同的名字（实测踩过）。
+        pv = ('已查 铺铜到板边（%d 块，最小 %.3f mm @ %s）、无铜孔是否落在铜里'
+              % (len(pours), pour_row[2], pour_row[1]['label']))
+        if negs:
+            pv += ('；含负片图元（%%LPC）%d 块，按正片近似——"孔在铜里"这一项对它们不查'
+                   % len(negs))
+    F.append(Finding('pour_scope', '铺铜检查范围', 'dfm', 'info', 'edge',
+                     '%s。未查 铺铜与走线/焊盘的间距（铺铜是面，现有间距规则按线段算，'
+                     '要按多边形成对求距离）、铺铜面积对成本的影响（只算面积推不出铜重与报价）'
+                     % pv,
+                     None, None, '',
+                     evidence=['铺铜判据是「G36/G37 多边形 + 与它重合的描边环」：'
+                               '只有填充没有描边的多边形是异形焊盘，不算铺铜'],
+                     count=len(pours) if pours else 1))
     return F

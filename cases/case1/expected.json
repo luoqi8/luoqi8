@@ -11,7 +11,7 @@
    "fail": 2,
    "warn": 7,
    "drc": 0,
-   "dfm": 18
+   "dfm": 19
   },
   "rules": {
    "silk_on_pad": "fail",

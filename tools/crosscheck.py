@@ -120,8 +120,10 @@ def main():
         if 'edge_copper' in rj and 'edge_copper' in rg and \
                 (rj['edge_copper'].measured or 0) != (rg['edge_copper'].measured or 0):
             print('  edge_copper：Gerber 侧多看到铺铜。私有导出里不含铺铜，只能看到走线/焊盘；')
-            print('    Gerber 把铺铜边界描了一遍（本例 8 mil 描边），那是真实的铜，')
-            print('    贴着板边就该报——所以这里 Gerber 更严不算解析错误，属于数据更全。')
+            print('    Gerber 把铺铜升成了对象，最近的那块铜直接点名到「%s」，'
+                  % (rg['edge_copper'].where or '铺铜区'))
+            print('    那是真实的铜（本例 8 mil 描边），贴着板边就该报——')
+            print('    所以 Gerber 更严不算解析错误，属于数据更全。')
         if 'trace_width' in rj and 'trace_width' in rg and \
                 abs((rj['trace_width'].measured or 0) - (rg['trace_width'].measured or 0)) > TOL_MM:
             print('  trace_width：两边"最细线"不是同一批段。Gerber 里有 EDA 私有导出没列出的短段')

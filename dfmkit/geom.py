@@ -130,6 +130,40 @@ def pad_pair_dist(p, q):
     return min(seg_seg(c, e, f, g) for c, e in pad_edges(p) for f, g in pad_edges(q))
 
 
+def poly_contains(poly, px, py):
+    """点是否在多边形内（射线法）。顶点顺序不限，首尾闭合与否都不影响。
+
+    铺铜对象化之后要靠它回答一个包围盒永远答不了的问题：
+    这个无铜孔是**落在铜里**，还是只落在包围盒里、其实落在挖空处。
+    """
+    n = len(poly)
+    inside = False
+    j = n - 1
+    for i in range(n):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if (yi > py) != (yj > py):
+            if px < xi + (py - yi) * (xj - xi) / (yj - yi):
+                inside = not inside
+        j = i
+    return inside
+
+
+def poly_pt_dist(poly, px, py):
+    """点到多边形**边界**的距离（到里面也要给正数，方向由调用方用 poly_contains 判）。"""
+    n = len(poly)
+    if n < 2:
+        return 1e9
+    d = 1e9
+    j = n - 1
+    for i in range(n):
+        dd = seg_pt(px, py, poly[j][0], poly[j][1], poly[i][0], poly[i][1])
+        if dd < d:
+            d = dd
+        j = i
+    return d
+
+
 def outline_bbox(poly):
     """支持 ARC 的板框 bbox。"""
     if isinstance(poly, dict):
