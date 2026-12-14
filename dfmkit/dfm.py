@@ -135,6 +135,54 @@ def _target(sev, c_min, c_rec=None, c_next=None):
     return c_min      # info：不产出改法，返回值只为让派生计算不炸
 
 
+def _mask_worst(pads):
+    """阻焊桥：找开窗间隙最小的一对焊盘。返回 (gap, 左焊盘, 右焊盘)，gap 单位 mil。
+
+    全组合 n²/2 是对的，但 1616 个焊盘就是 130 万对，四层板焊盘更多、只会更慢。
+    这里换成"分面 + 按 x 排序 + 窗口随已知最优收缩"，**结果与全组合逐位相同**：
+
+      · 任何可能刷新最优的对 (A,B) 都满足 d - expA - expB < 当前最优 gap；
+      · 而 d ≥ 圆心距 - 外接半径和（外接圆包住任何形状，含旋转矩形），所以
+        圆心距 ≥ 最优 + 2·最大外接半径 + 2·最大开窗 的对一律不可能更小，直接跳；
+      · 按 x 排序后，这个跳过还兼作循环终止——dx 越界了，后面的只会更远。
+
+    两处都只用到上界/下界，没有近似，所以不改变判定。相等时按原序号取小，
+    和"全组合遍历里先遇到的赢"一致，同一块板两次跑出来的对象名不会变。
+    """
+    bst = (1e9, None, None, -1, -1)          # gap, 左焊盘, 右焊盘, 左序号, 右序号
+    groups = {}
+    for i, p in enumerate(pads):
+        w, h = geom.pad_dims(p)
+        groups.setdefault(geom.nearest_side(p), []).append(
+            (p['x'], p['y'], math.hypot(w, h) / 2.0, p['exp_mil'], i, p))
+    for grp in groups.values():
+        n = len(grp)
+        if n < 2:
+            continue                             # 这一面只有一个焊盘，构不成桥
+        grp.sort(key=lambda t: t[0])             # 按 x 排，窗口才能只往右走
+        maxr = max(t[2] for t in grp)
+        maxe = max(t[3] for t in grp)
+        for ii in range(n):
+            ax, ay, ar, ae, ai, pa = grp[ii]
+            limit = min(400.0, bst[0] + 2 * maxr + 2 * maxe)
+            for jj in range(ii + 1, n):
+                bx, by, br, be, bi, pb = grp[jj]
+                dx = bx - ax
+                if dx > limit:                   # 后面更远，不必再看
+                    break
+                dy = by - ay
+                if dx * dx + dy * dy > 160000.0:  # 400 mil 以内才可能成桥
+                    continue
+                # 外接圆下界：真正算 pad_pair_dist 之前先排掉大部分对
+                if math.hypot(dx, dy) - ar - br - ae - be >= bst[0]:
+                    continue
+                g = geom.pad_pair_dist(pa, pb) - ae - be
+                lo, hi = (ai, bi) if ai < bi else (bi, ai)
+                if g < bst[0] or (g == bst[0] and (lo, hi) < (bst[3], bst[4])):
+                    bst = (g, pa if ai < bi else pb, pb if ai < bi else pa, lo, hi)
+    return bst[0], bst[1], bst[2]
+
+
 def run(data, caps, silk_path=None, tol_warn=0.0):
     """返回 Finding 列表。data: {pads, vias, lines, out, pours}"""
     C = caps
@@ -405,24 +453,8 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                                     % (_ref(worst[1]), worst[2], _mil(nd))) if bad else ''))
 
     # --- 阻焊桥 ---
-    if len(pads) > 1:
-        # 全组合是对的，但 400 mil 的 hypot 预筛让绝大多数对非常便宜；
-        # 试过改用网格查邻域，在密集区反而更慢（候选对翻倍），所以留全组合。
-        bst = (1e9, None, None)
-        px_cache = [(p, p['x'], p['y'], geom.nearest_side(p)) for p in pads]
-        for i in range(len(px_cache)):
-            pa, pax, pay, paside = px_cache[i]
-            for j in range(i + 1, len(px_cache)):
-                pb, pbx, pby, pbside = px_cache[j]
-                if paside != pbside:
-                    continue
-                dx, dy = pax - pbx, pay - pby
-                if dx * dx + dy * dy > 160000.0:      # 400² 避免开方
-                    continue
-                g = geom.pad_pair_dist(pa, pb) - pa['exp_mil'] - pb['exp_mil']
-                if g < bst[0]:
-                    bst = (g, pa, pb)
-        g, pa, pb = bst
+    g, pa, pb = _mask_worst(pads)
+    if pa is not None:           # 每个面都只有一个焊盘时构不成桥：不报，也别崩
         mg = _mm(g)
         sev = 'fail' if mg < C['mask_bridge_hard'] else ('warn' if mg < C['mask_bridge_min'] else 'info')
         bad = sev in ('fail', 'warn')

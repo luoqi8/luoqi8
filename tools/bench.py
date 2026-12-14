@@ -75,10 +75,41 @@ class _FullScan(object):
         return iter(self.pads)
 
 
+def _mask_full(pads):
+    """优化前的阻焊桥写法：焊盘两两全组合，只做 400 mil 的 hypot 预筛。
+
+    现在 dfm._mask_worst 换成了"分面 + 按 x 排序 + 窗口随最优收缩"。
+    保留这份全组合版本，好让 --naive 能拿同一块板、同一份代码做 A/B，
+    而不是靠"以前测过 1.1 秒"这种口头记录。
+    """
+    bst = (1e9, None, None)
+    px = [(p, p['x'], p['y'], geom.nearest_side(p)) for p in pads]
+    for i in range(len(px)):
+        pa, pax, pay, paside = px[i]
+        for j in range(i + 1, len(px)):
+            pb, pbx, pby, pbside = px[j]
+            if paside != pbside:
+                continue
+            dx, dy = pax - pbx, pay - pby
+            if dx * dx + dy * dy > 160000.0:
+                continue
+            g = geom.pad_pair_dist(pa, pb) - pa['exp_mil'] - pb['exp_mil']
+            if g < bst[0]:
+                bst = (g, pa, pb)
+    return bst[0], bst[1], bst[2]
+
+
+def _sig(findings):
+    """判定签名：把结果压成可比的一串，用来验证优化没改判定。"""
+    return [(f.rule_id, f.severity,
+             None if f.measured is None else round(f.measured, 9),
+             f.where, f.detail) for f in findings]
+
+
 def measure(data, caps):
     t0 = time.time()
-    dfm.run(data, caps, silk_path=None)   # 不传丝印：各副本共享一份丝印，坐标对不上
-    return time.time() - t0
+    fs = dfm.run(data, caps, silk_path=None)   # 不传丝印：各副本共享一份丝印，坐标对不上
+    return time.time() - t0, _sig(fs)
 
 
 def main():
@@ -86,6 +117,8 @@ def main():
     ap.add_argument('--sizes', default='1,2,3,4,6')
     ap.add_argument('--naive', action='store_true', help='加测全遍历对照组')
     ap.add_argument('--naive-max', type=int, default=4, help='对照组最大边长')
+    ap.add_argument('--mask', action='store_true',
+                    help='单独测阻焊桥（窗口收缩 vs 全组合），两条路的结果必须逐位相同')
     ap.add_argument('--gerber', action='store_true',
                     help='用 Gerber 通用入口的数据做基准（线段是原始短段，数量约 18 倍）')
     a = ap.parse_args()
@@ -101,26 +134,34 @@ def main():
         src = 'Gerber 通用入口'
     print('配置：%s   数据来源：%s   机器：%s' % (pmeta.get('name', 'jlc-2l-1oz'), src, sys.platform))
     print()
-    hdr = '%-6s %7s %7s %9s %9s %8s' % ('阵列', '焊盘', '线段', '全程(s)', '全遍历(s)', '加速比')
-    print(hdr)
-    print('-' * len(hdr.encode('gbk', 'replace')))
+    print('%-6s %7s %7s %9s %9s %8s %6s' % ('阵列', '焊盘', '线段', '全程(s)', '全遍历(s)', '加速比', '判定'))
+    print('-' * 62)
     rows = []
     real_grid = dfm._PadGrid
+    bad = 0
     for k in sizes:
         d = tile(base, k)
-        t_fast = measure(d, caps)
+        t_fast, sig_fast = measure(d, caps)
         t_slow = None
+        verdict = '-'
         if a.naive and k <= a.naive_max:
+            # 退回优化前：网格查询换成"返回全部焊盘"（等价全遍历）
             dfm._PadGrid = _FullScan
             try:
-                t_slow = measure(d, caps)
+                t_slow, sig_slow = measure(d, caps)
             finally:
                 dfm._PadGrid = real_grid
+            verdict = '一致' if sig_fast == sig_slow else '不一致'
+            if sig_fast != sig_slow:
+                bad += 1
+                for x, y in zip(sig_fast, sig_slow):
+                    if x != y:
+                        print('    %s: 快 %s / 慢 %s' % (x[0], x[2], y[2]))
         rows.append((k, len(d['pads']), len(d['lines']), t_fast, t_slow))
-        print('%-6s %7d %7d %9.2f %9s %8s' % (
+        print('%-6s %7d %7d %9.2f %9s %8s %6s' % (
             '%d×%d' % (k, k), len(d['pads']), len(d['lines']), t_fast,
             '-' if t_slow is None else '%.2f' % t_slow,
-            '-' if t_slow is None else '%.1f×' % (t_slow / t_fast)))
+            '-' if t_slow is None else '%.1f×' % (t_slow / t_fast), verdict))
     print()
 
     # 单副本耗时作为基准，看增长阶数
@@ -130,7 +171,32 @@ def main():
         for r in rows:
             print('  %-5s 焊盘 %4.1f×  耗时 %6.1f×' % (
                 '%d×%d' % (r[0], r[0]), r[1] / float(n0), r[3] / t0))
-    return 0
+        print()
+
+    # 阻焊桥单独计时：全程耗时里它只占一块，混在"全程"里看不出这条规则的账。
+    # 同一份焊盘数据跑两遍——窗口收缩 vs 全组合——顺便验证结果逐位相同。
+    if a.mask:
+        print('阻焊桥单规则（同一份焊盘，只换这一条的实现）：')
+        hdr2 = '%-6s %7s %11s %11s %8s %6s' % ('阵列', '焊盘', '窗口收缩(s)', '全组合(s)', '加速比', '判定')
+        print(hdr2)
+        print('-' * len(hdr2.encode('gbk', 'replace')))
+        for k in sizes:
+            pads = tile(base, k)['pads']
+            t0 = time.time()
+            g1, a1, b1 = dfm._mask_worst(pads)
+            t1 = time.time() - t0
+            t0 = time.time()
+            g2, a2, b2 = _mask_full(pads)
+            t2 = time.time() - t0
+            same = (abs(g1 - g2) < 1e-12 and a1 is a2 and b1 is b2)
+            if not same:
+                bad += 1
+            print('%-6s %7d %11.3f %11.3f %8s %6s' % (
+                '%d×%d' % (k, k), len(pads), t1, t2,
+                '%.1f×' % (t2 / t1) if t1 > 1e-9 else '-', '一致' if same else '不一致'))
+        print()
+
+    return 1 if bad else 0
 
 
 if __name__ == '__main__':

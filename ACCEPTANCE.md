@@ -32,7 +32,8 @@
 | 问题能落地修 | 每条 fail/warn 带 `hint`：还差多少 mm/mil + 指名对象 + 具体动作 | 断言"无改法即失败""差值为负即失败"；反向验证过会红 | ✅ |
 | 不退化（防假阳性） | `expect_clean`：指定规则必须保持干净 | 反向验证：改坏一个期望值 → 立刻变红、退出码 1 | ✅ |
 | 不退化（防漂移） | `expect_values`：实测间距 ±0.002 mm | 空间索引优化前后六项数值完全一致 | ✅ |
-| 规模可用 | `tools/bench.py --naive` 同机对照 | 4×4 阵列 1616 焊盘：20.63 s → 1.10 s（18.8×） | ✅ |
+| 规模可用 | `tools/bench.py --naive` 同机对照 | 4×4 阵列 1616 焊盘：20.52 s → 0.66 s（31×） | ✅ |
+| 平方项真的消掉了 | `bench.py --mask` 单规则计时 + `tests/run_mask.py` 逐位比对 | 阻焊桥 6×6（3636 焊盘）1.307 s → 0.055 s（23.6×）；真板/随机板/构造板上与全组合结果逐位相同（含是哪一对） | ✅ |
 | 不只服务嘉立创 EDA | `--gerber` 通用入口（自写 RS-274X / Excellon 解析） | 直接读 Gerber 包，焊盘 101/101、过孔 52/52、板框一致 | ✅ |
 | 通用入口的结论可信 | `tools/crosscheck.py`：两条不共享代码的链对撞 | case3 反例板 12/12 条一致；case1 好板 9/12，3 条差异全部归因（铺铜私有导出不导、短段差异、0.4 μm 浮点） | ✅ |
 | 结论不随入口变 | 检测台上传 Gerber 包 vs `run.py --gerber` | 两者都是 FAIL 7 / WARN 1 | ✅ |
@@ -91,6 +92,10 @@ python tests/run_naming.py
 
 # 4e. 多层板内层检查（内层细线、内层铜到板边都要查出来；内层焊盘间距明说不查）
 python tests/run_inner.py
+
+# 4f. 阻焊桥等价性（窗口收缩 vs 全组合，逐位相同）+ 单规则计时
+python tests/run_mask.py
+python tools/bench.py --mask --sizes 1,2,4,6
 
 # 5. 单案例、指定工艺档案（不要 HTML）
 python -m dfmkit.cli --dir cases/case3/geometry \
