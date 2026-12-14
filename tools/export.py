@@ -115,6 +115,9 @@ def main(argv=None):
     ap.add_argument('--session', help='直接指定会话 id；默认自动复用已打开该工程的窗口')
     ap.add_argument('--new', action='store_true', help='不复用，强制新开一个无头窗口')
     ap.add_argument('--ext-uuid', default=EXT_UUID)
+    ap.add_argument('--repour', action='store_true',
+                    help='导出前先让铺铜按当前焊盘/过孔重算（改过孔径/槽宽后必须加，'
+                         '否则 DRC 会拿旧的 anti-pad 说事）')
     ap.add_argument('--keep-session', action='store_true', help='导出完不关会话（调试用）')
     a = ap.parse_args(argv)
 
@@ -160,6 +163,10 @@ def main(argv=None):
         else:
             pcb_uuid = pcbs[0]['uuid']
         common = {'pcbUuid': pcb_uuid}
+
+        if a.repour:
+            print('[2.5/7] 重铺铜（anti-pad 按当前孔径重算）…')
+            invoke(exe, sid, 'repour.js', common)
 
         for i, (script, rel) in enumerate(TIERS):
             print('[%d/7] %s …' % (i + 3, script))

@@ -52,6 +52,11 @@
 | 「没查」不许冒充「修好」 | 同一块板再跑但不给丝印层 | `silk_on_pad` 整条消失 → 进「无法判定」并写明「报告头新增：数据不全：未提供顶层丝印 GTO」；退出码 1 | ✅ |
 | 换口径不给结论 | 双层档案 vs 四层档案 | 直接判「口径不同、不能比」（退出码 2），不把"换了判据"说成"修好了" | ✅ |
 | 复核不自证 | `diff(x, x)` | 一条变化都没有（noop/incomplete），因为它只做差集、不重算几何 | ✅ |
+| 只改"单向安全"的，其余给理由 | `tests/run_repair.py`：合成工程 + 真工程副本 | 白名单 5 类外全部拒绝且每条带理由；焊环要加倍率 2（半径差）；目标值 = 报告的 measured+need（两套阈值不会打架） | ✅ |
+| 加孔同时补铜，焊环不被顶薄 | 同上（补铜断言） | 过孔 12→13.8 mil 时焊盘 24→25.8（环宽锁死 6 mil）；槽加宽时铜皮宽轴 39.37→41.384（交叉配对） | ✅ |
+| 写回可审计、可回滚 | 逐行 diff + sha256 | 742 KB 文件只有 2 行变、每行一个数字；`--revert` 回滚后 sha 与改前逐位一致；拒绝写回原工程（目标=源 直接报错） | ✅ |
+| 复核否决能按条回滚 | 归因 + `.dfmbak` 快照重放 | 被否规则的图元回到原值，保留的改动连补铜一起落上；重放后再整体回滚仍逐字节还原 | ✅ |
+| 真机闭环：改→验→归因→保留干净的 | `out/fix6/repair.md`（LiIon-555-BreathLight） | 第一轮 56 处复核抓到原生 DRC 回归 3 处 → 归因过孔整条撤回 → 二轮已修 1（槽宽 0.500→0.551）新增 0；原工程一个字节未动 | ✅ |
 
 ## 三、三个测试案例（预期结果）
 
@@ -120,6 +125,11 @@ python tests/run_pour.py
 python tests/run_recheck.py
 python run.py --case case3 --out out/case3                      # 第一遍
 python run.py --case case3 --out out/case3 --recheck out/case3/report.json   # 改完再跑，出 recheck.md
+
+# 4j. 受限自动修复（白名单 / 补铜锁焊环 / 逐字节回滚 / 归因重放 / 拒绝写回原工程）
+python tests/run_repair.py
+# 真机闭环（需要 EDA；改在副本上，原工程不动，出 repair.md + recheck.md）：
+python run.py --project "/path/to/板.eprj3" --fix --out out/fix --recheck out/real/report.json
 
 # 5. 单案例、指定工艺档案（不要 HTML）
 python -m dfmkit.cli --dir cases/case3/geometry \
