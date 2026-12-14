@@ -58,7 +58,7 @@ def main():
     rows = []
 
     full = collect(CASE)
-    r, f1 = check('case3', full, {'counts': {'fail': 7, 'warn': 1}, 'blind': 5, 'drc_total': 54})
+    r, f1 = check('case3', full, {'counts': {'fail': 8, 'warn': 3}, 'blind': 8, 'drc_total': 54})
     rows.append(('整套数据', len(full), r['counts']['fail'], r['counts']['warn'], r['blind'],
                  'PASS' if not f1 else 'FAIL'))
     if f1:
@@ -68,7 +68,9 @@ def main():
             print('   - ' + m)
 
     only = [('board_final.json', open(os.path.join(CASE, 'geometry', 'board_final.json'), 'rb').read())]
-    r2, f2 = check('partial', only, {'counts': {'fail': 5, 'warn': 1}}, notes_min=4)
+    # 只有 board_final.json：钢网开窗（topPasteMask）这条路是空的 → 钢网两项写明未查；
+    # 但位号还在，贴装三项照样能查（fail 6 而不是 5：多了器件到板边这条）
+    r2, f2 = check('partial', only, {'counts': {'fail': 6, 'warn': 3}}, notes_min=4)
     rows.append(('仅几何', len(only), r2['counts']['fail'], r2['counts']['warn'], r2['blind'],
                  'PASS' if not f2 else 'FAIL'))
     if f2:
@@ -85,7 +87,7 @@ def main():
             for rel, data in full:
                 z.writestr(rel, data)
         r3, f3 = check('zip', [('case3.zip', open(zp, 'rb').read())],
-                       {'counts': {'fail': 7, 'warn': 1}, 'blind': 5})
+                       {'counts': {'fail': 8, 'warn': 3}, 'blind': 8})
         rows.append(('zip 包', 1, r3['counts']['fail'], r3['counts']['warn'], r3['blind'],
                      'PASS' if not f3 else 'FAIL'))
     finally:

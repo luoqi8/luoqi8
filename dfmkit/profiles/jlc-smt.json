@@ -1,0 +1,26 @@
+{
+  "_id": "jlc-smt",
+  "_name": "嘉立创 SMT 贴装 + 激光钢网（叠加在板材档案上）",
+  "_kind": "smt",
+  "_source": [
+    "https://www.jlc.com/portal/t7i864.html  钢网：面积比 >0.66、宽厚比 >1.5；厚度 0.10 标准 / 0.12（0402、0.5mm IC、0.65 BGA）/ 0.15（0.65 以上 IC、0.8 以上 BGA）/ 0.08（细间距）",
+    "https://jlc.com/portal/server_guide_62744.html  器件间隔：阻容(0402-1206)与二极管、晶体管 ≥1mm；IC(QFP/BGA) ≥3mm；<0.3mm 吸嘴无法安全下降",
+    "https://jlc.com/portal/server_guide_62761.html  机械干涉：插件脚附近 5mm 内有贴片器件则无法波峰焊",
+    "https://www.jlc-dfm.com/help_document/id/q3i49004.html  器件到板边：建议 ≥5mm；<5mm 需加工艺边（≥5mm）；贴片机夹边约夹 3mm，建议器件距夹边 >2mm"
+  ],
+  "_notes": "这份档案只描述钢网与贴装，不重复板材工艺（孔径/线宽/板边铜）。规则会把 stencil_thk 当作实际钢网厚度代入面积比/宽厚比；真实厚度由工厂按最小 PITCH 选（见 _source 第一行的档位），要按某一档判就把 stencil_thk 改成那一档。comp_ic_pads 不是工艺数字，是用来从焊盘数反推\"这大概是个 IC\"的近似判据（导出里没有封装类型）。",
+
+  "stencil_thk": 0.10,
+  "stencil_area_ratio_min": 0.66,
+  "stencil_aspect_ratio_min": 1.5,
+
+  "comp_gap_hard": 0.30,
+  "comp_gap_min": 1.00,
+  "comp_gap_ic": 3.00,
+  "comp_ic_pads": 5,
+
+  "comp_edge_min": 5.00,
+  "comp_edge_hard": 2.00,
+
+  "tht_smd_gap_min": 5.00
+}

@@ -358,6 +358,33 @@ def load_package(path, use_bottom=True):
                      % (i + 1, os.path.basename(p), len(il),
                         '，铺铜描边 %d 段（算铜，不计线宽）' % len(ip) if ip else ''))
 
+    # ---- 钢网层（GTP/GBP）----
+    # 钢网开孔 = 阻焊开窗以外另一件事：阻焊开窗是"别让绿油盖住焊盘"（通常比焊盘大），
+    # 钢网开孔是"锡膏印多少"（通常和焊盘 1:1，细间距还会缩）。两者混用会把阻焊桥
+    # 算错、也判不了面积比，所以按面单独收，flash 与 region 都算开孔。
+    paste = {'top': [], 'bot': [], 'label': ''}
+    for side in ('top', 'bot'):
+        p = roles.get('paste_' + side)
+        if not p:
+            continue
+        P = gerber.parse_gerber(p)
+        ops = paste[side]
+        for f in P.flashes:
+            ops.append({'x': f['x'] * MM2MIL, 'y': f['y'] * MM2MIL,
+                        'w': f['w'] * MM2MIL, 'h': f['h'] * MM2MIL})
+        for (x0, y0, x1, y1) in P.regions:
+            ops.append({'x': (x0 + x1) / 2.0 * MM2MIL, 'y': (y0 + y1) / 2.0 * MM2MIL,
+                        'w': (x1 - x0) * MM2MIL, 'h': (y1 - y0) * MM2MIL})
+        paste.setdefault('src', {})[side] = os.path.basename(p)
+    if not paste['top'] and not paste['bot']:
+        notes.append('包里没有钢网层（.GTP/.GBP）：钢网面积比/宽厚比未检查'
+                     '（若要查，导出时勾上 Paste Mask 层）')
+    elif not paste['top']:
+        notes.append('包里只有底层钢网（.GBP）：顶层钢网开孔未检查')
+    elif paste['bot']:
+        notes.append('钢网上下两层都收到（顶层 %d / 底层 %d 个开口），面积比按各自面判'
+                     % (len(paste['top']), len(paste['bot'])))
+
     # ---- 开窗扩展量 ----
     # 一个开窗只认一个焊盘（就近匹配），否则密集区一个大开窗会被好几个焊盘共用。
     #
@@ -430,6 +457,8 @@ def load_package(path, use_bottom=True):
         'pour_segs': pour,
         # 内层清单（每层：label/name/lay/segs/pours）。规则层据此报"内层检查范围"
         'inner': inner_meta,
+        # 钢网开口（每面一份，flash + region 包围盒，坐标 mil）。没有钢网层时两面都空
+        'paste': paste,
         # 包里自带的顶层丝印，调用方不用再去猜文件名（zip 包在临时目录里）
         'silk_path': roles.get('top_silk'),
     }

@@ -8,10 +8,10 @@
  },
  "expect": {
   "counts": {
-   "fail": 7,
-   "warn": 1,
+   "fail": 8,
+   "warn": 3,
    "drc": 3,
-   "dfm": 12
+   "dfm": 18
   },
   "rules": {
    "via_annular_min": "fail",
@@ -20,6 +20,11 @@
    "edge_copper": "info",
    "mask_bridge": "fail",
    "silk_on_pad": "fail",
+   "comp_edge": "fail",
+   "comp_gap": "warn",
+   "tht_smd_gap": "warn",
+   "stencil_area_ratio": "info",
+   "stencil_aspect_ratio": "info",
    "via_hole_min": "info"
   },
   "covered_rules": [
@@ -28,7 +33,7 @@
    "edge_copper"
   ],
   "drc_blind_min": 5,
-  "claim": "DRC 报 54 项，只覆盖 7 类缺陷中的 3 类；环宽/槽宽/阻焊桥/丝印/掏铜 5 类它一条都报不出来。",
+  "claim": "DRC 报 54 项，只覆盖 7 类缺陷中的 3 类；环宽/槽宽/阻焊桥/丝印/掏铜 5 类它一条都报不出来，注入板之外的钢网开孔与贴装间距更是完全不在它的检查范围里。",
   "expect_clean": [
    "via_hole_gap",
    "npth_hole_min",
@@ -36,6 +41,8 @@
    "pad_trace"
   ],
   "expect_values": {
+   "comp_edge": 0.72,
+   "comp_gap": 1.438,
    "pad_trace": 0.181,
    "mask_bridge": 0.069,
    "via_annular_min": 0.076,

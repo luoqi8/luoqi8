@@ -183,6 +183,97 @@ def _mask_worst(pads):
     return bst[0], bst[1], bst[2]
 
 
+def _stencil_opens(data):
+    """钢网开口清单 [(x, y, w, h)]（mil），加一句来源说明。
+
+    两个来源，判据完全不同：
+      · Gerber 包：.GTP 上的 flash + region（region 取包围盒，开孔是方的就够了）
+      · EDA 私有导出：焊盘自带的 exp.topPasteMask（0 = 与焊盘 1:1，最常见；
+        -3937 这类是"该焊盘没有钢网定义"的占位值，不能当 0 用）
+    有孔焊盘一律跳过：锡膏印在插件孔/过孔上没有意义，也没人这么做。
+    不跳的话 case2 的 169 个插件椭圆焊盘会被当成 0.03 mm 宽的开口，
+    面积比全线爆红——错在自己的数据筛选，不在板子。
+    """
+    paste = data.get('paste') or {}
+    tops = paste.get('top') or []
+    if tops:
+        src = (paste.get('src') or {}).get('top') or 'GTP'
+        return [(o['x'], o['y'], o['w'], o['h']) for o in tops], '钢网层 %s 的 %d 个开口' % (src, len(tops))
+
+    pads = data.get('pads') or []
+    outs, seen, bad = [], 0, 0
+    for p in pads:
+        e = (p.get('exp') or {}).get('topPasteMask')
+        if e is None:
+            continue
+        seen += 1
+        if p.get('hole') or geom.nearest_side(p) == 2:
+            continue                      # 插件孔 / 底层焊盘：顶层钢网不管
+        if not isinstance(e, (int, float)) or abs(e) > 50:
+            bad += 1
+            continue                      # 占位值，不是开窗尺寸
+        w, h = geom.pad_dims(p)
+        outs.append((p['x'], p['y'], w + 2 * e, h + 2 * e))
+    if outs:
+        return outs, '导出里焊盘的钢网开窗（topPasteMask，%d 个有效%s）' % (
+            len(outs), '，%d 个是占位值已跳过' % bad if bad else '')
+    if seen and bad:
+        return [], '焊盘的 topPasteMask 全是占位值（如 -3937），没有可用开窗尺寸'
+    return [], '既没有钢网层（.GTP），焊盘也没有 topPasteMask 字段'
+
+
+def _ref_near(pads, x, y, tol=1.5):
+    """找一个落在 (x,y) 上的焊盘，用来把钢网开口写成位号。找不到就返回坐标。"""
+    for p in pads:
+        if abs(p['x'] - x) <= tol and abs(p['y'] - y) <= tol:
+            return _ref(p)
+    return '(%.0f,%.0f)' % (x, y)
+
+
+def _comps(pads):
+    """按位号把焊盘聚成器件：返 [{'d','x0','y0','x1','y1','tht','n'}]（mil）。
+
+    为什么按位号而不是按位置聚类：位号是设计里真实存在的器件边界，
+    聚类要猜"几个焊盘算一个器件"，IC 和大电感上必错。
+
+    两种组不算器件：
+      · 全无铜（metal=False）—— 无铜孔的孔壁不算焊盘
+      · 全是孔且都没有网络 —— 机械定位孔/安装孔在导出里也带位号（如 '1'），
+        当器件会跟真器件算出 0.000 mm 的假间距（case2 就踩了这个）
+    没有位号（Gerber 包）时返回空表：宁可明说"未查"，不按距离瞎猜器件。
+    """
+    g = {}
+    for p in pads:
+        d = (p.get('d') or '').strip()
+        if d:
+            g.setdefault(d, []).append(p)
+    out = []
+    for d, ps in g.items():
+        # metal 缺字段按"有铜"算：board_final.json 的焊盘根本没有这个字段，
+        # 只有 Gerber 侧会显式写 metal=False（无铜孔的孔壁）。当假的跳过会把整块板判成"没有器件"。
+        if not any(p.get('metal', True) for p in ps):
+            continue
+        if all(p.get('hole') for p in ps) and not any((p.get('net') or '').strip() for p in ps):
+            continue
+        xs, ys = [], []
+        for p in ps:
+            x0, y0, x1, y1 = _pad_bbox(p)
+            xs += [x0, x1]
+            ys += [y0, y1]
+        out.append({'d': d, 'x0': min(xs), 'y0': min(ys), 'x1': max(xs), 'y1': max(ys),
+                    'n': len(ps), 'tht': any(p.get('hole') for p in ps),
+                    'holes': [p for p in ps if p.get('hole')]})
+    out.sort(key=lambda c: c['d'])
+    return out
+
+
+def _box_gap(a, b):
+    """两个轴对齐包围盒之间的最小距离（相交为 0）。"""
+    dx = max(a['x0'] - b['x1'], b['x0'] - a['x1'], 0.0)
+    dy = max(a['y0'] - b['y1'], b['y0'] - a['y1'], 0.0)
+    return math.hypot(dx, dy)
+
+
 def run(data, caps, silk_path=None, tol_warn=0.0):
     """返回 Finding 列表。data: {pads, vias, lines, out, pours}"""
     C = caps
@@ -518,6 +609,212 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                                '不改的后果是这几位位号会被厂里裁掉或印成断字'
                                % ('、'.join(names[:8]) + ('等 %d 处' % len(names) if len(names) > 8 else ''))
                               ) if hits else ''))
+    # --- 钢网开孔：面积比 / 宽厚比 ---
+    # 这两项 DRC 完全不管（它只看铜和孔），而它们是"钢网能不能下锡"的直接判据：
+    # 面积比不足 → 锡膏脱模不全 → 少锡/虚焊，从板图上看不出来，只在量产时出现。
+    # 面积比 = 开口面积 / 孔壁面积 = W·H /（2·(W+H)·T）；宽厚比 = 开口短边 / T。
+    smt = C.get('smt') or {}
+    opens, osrc = _stencil_opens(data)
+    thk = smt.get('stencil_thk')
+    if smt and opens:
+        war = wasp = None                      # 最差的那一个开口（面积比 / 宽厚比）
+        for (ox, oy, ow, oh) in opens:
+            wm, hm = ow * geom.MIL, oh * geom.MIL
+            if wm <= 0 or hm <= 0:
+                continue
+            ar = (wm * hm) / (2.0 * (wm + hm) * thk)
+            asp = min(wm, hm) / thk
+            if war is None or ar < war[0]:
+                war = (ar, ox, oy, wm, hm)
+            if wasp is None or asp < wasp[0]:
+                wasp = (asp, ox, oy, wm, hm)
+        if war:
+            ar, ox, oy, wm, hm = war
+            lim = smt['stencil_area_ratio_min']
+            sev = 'fail' if ar < lim else 'info'
+            bad = sev == 'fail'
+            # 这个开口要多薄的钢网才过：T ≤ W·H /（2·(W+H)·面积比下限）
+            tmax = (wm * hm) / (2.0 * (wm + hm) * lim)
+            F.append(Finding('stencil_area_ratio', '钢网面积比', 'dfm', sev, 'stencil',
+                             '最小 %.2f @ %s（开口 %.3f×%.3f mm，按钢网厚 %.2f mm 折算），'
+                             '工艺下限 %.2f%s'
+                             % (ar, _ref_near(pads, ox, oy), wm, hm, thk, lim,
+                                '' if not bad else ' —— 锡膏脱模不全，会少锡/虚焊'),
+                             None, None, _ref_near(pads, ox, oy),
+                             at=[[ox, oy]],
+                             hint=('把 %s 的钢网开孔放大到长宽各 ≈%.3f×%.3f mm，'
+                                   '或者把钢网厚度降到 ≤%.3f mm（下单时按最小 PITCH 指定厚度档）'
+                                   % (_ref_near(pads, ox, oy),
+                                      wm * math.sqrt(lim / ar), hm * math.sqrt(lim / ar), tmax))
+                             if bad else '',
+                             evidence=['面积比 = 开口面积 /（开口周长 × 钢网厚），是无量纲比值；'
+                                       '来源 %s' % osrc]))
+        if wasp:
+            asp, ox, oy, wm, hm = wasp
+            lim = smt['stencil_aspect_ratio_min']
+            sev = 'fail' if asp < lim else 'info'
+            bad = sev == 'fail'
+            F.append(Finding('stencil_aspect_ratio', '钢网宽厚比', 'dfm', sev, 'stencil',
+                             '最小 %.2f @ %s（开口短边 %.3f mm / 钢网厚 %.2f mm），'
+                             '工艺下限 %.2f%s'
+                             % (asp, _ref_near(pads, ox, oy), min(wm, hm), thk, lim,
+                                '' if not bad else ' —— 锡膏挂不住孔壁'),
+                             None, None, _ref_near(pads, ox, oy),
+                             at=[[ox, oy]],
+                             hint=('把 %s 的开孔短边加宽到 ≥%.3f mm，或改用更薄的钢网（≤%.3f mm）'
+                                   % (_ref_near(pads, ox, oy), lim * thk, min(wm, hm) / lim))
+                             if bad else '',
+                             evidence=['宽厚比 = 开口短边 / 钢网厚，是无量纲比值；来源 %s' % osrc]))
+
+    # --- 贴装：器件间距 / 器件到板边 / 插件-贴片间距 ---
+    # 全部按"位号聚合出的焊盘包围盒"当器件本体：导出里没有器件高度和本体外形，
+    # 包围盒是能拿到的最接近的东西，误差方向是"略大于本体"（焊盘一般不超出本体），
+    # 也就是间距会被算得略大——保守方向反了，但这一点会写进 evidence。
+    comps = _comps(pads)
+    if smt and comps:
+        gi = smt.get('comp_ic_pads')
+        # 最差的一对按"离自己那道界限还差多少"挑，不是按绝对间距挑：
+        # 2 个 IC 隔 2.9 mm（IC 口径 3 mm）比 2 颗阻容隔 0.9 mm（口径 1 mm）更该报，
+        # 只看绝对值会挑错对象，把 IC 那对藏在 info 里。
+        worst = (-1e9, None, None, 0.0, 0.0)   # −赤字, 器件a, 器件b, 该对界限, 间距
+        cnt = {'res': 0, 'ic': 0}
+        for i in range(len(comps)):
+            for j in range(i + 1, len(comps)):
+                a, b = comps[i], comps[j]
+                is_ic = max(a['n'], b['n']) >= gi
+                lim = smt['comp_gap_ic'] if is_ic else smt['comp_gap_min']
+                d = _mm(_box_gap(a, b))
+                if d < lim:
+                    cnt['ic' if is_ic else 'res'] += 1
+                deficit = lim - d
+                if (deficit, -d) > (worst[0], -worst[4]):
+                    worst = (deficit, a, b, lim, d)
+        if worst[1] is not None:
+            deficit, a, b, lim, d = worst
+            is_ic = lim == smt['comp_gap_ic']
+            sev = 'fail' if d < smt['comp_gap_hard'] else ('warn' if d < lim else 'info')
+            bad = sev in ('fail', 'warn')
+            nd = lim - d if bad else None
+            pair = '%s ↔ %s' % (a['d'], b['d'])
+            if d < smt['comp_gap_hard']:
+                why = ' <%.2f mm 吸嘴无法安全下降' % smt['comp_gap_hard']
+            elif is_ic:
+                why = (' IC 之间建议 ≥%.2f mm（QFP/BGA 要留返修空间；'
+                       '导出里没有封装类型，按焊盘数 ≥%d 视为 IC）'
+                       % (smt['comp_gap_ic'], gi))
+            elif bad:
+                why = ' 阻容/二极管之间建议 ≥%.2f mm' % smt['comp_gap_min']
+            else:
+                why = ''
+            nres, nic = cnt['res'], cnt['ic']
+            tail = ''
+            if nres + nic > 1:
+                parts = []
+                if nres:
+                    parts.append('%d 对低于阻容口径 %.2f mm' % (nres, smt['comp_gap_min']))
+                if nic:
+                    parts.append('%d 对低于 IC 口径 %.2f mm' % (nic, smt['comp_gap_ic']))
+                tail = '；全板共 %d 对不足：%s' % (nres + nic, '、'.join(parts))
+            F.append(Finding('comp_gap', '器件间距', 'dfm', sev, 'place',
+                             '最小 %.3f mm @ %s（按%s %.2f mm 判）%s%s'
+                             % (d, pair,
+                                'IC' if is_ic else '阻容/二极管', lim, why, tail),
+                             d, lim, pair,
+                             at=[[(a['x0'] + a['x1']) / 2.0, (a['y0'] + a['y1']) / 2.0],
+                                 [(b['x0'] + b['x1']) / 2.0, (b['y0'] + b['y1']) / 2.0]],
+                             need=nd,
+                             hint=_hint(nd, '%s 与 %s 之间再让开 %s mil：挪器件、换小封装，'
+                                            '或把其中一颗转到另一面' % (a['d'], b['d'], _mil(nd)))
+                             if bad else '',
+                             evidence=['按位号把焊盘聚成器件、取包围盒当本体近似：'
+                                       '不含器件高度，也不含本体比焊盘外扩的部分；'
+                                       '"IC"按焊盘数 ≥%d 反推（导出里没有封装类型）' % gi]))
+
+        # 器件到板边：官方口径是"建议 ≥5mm，不足就加工艺边（≥5mm）"，
+        # 贴片机夹边本身要夹约 3mm，器件距夹边不到 2mm 会被夹坏。
+        bb = None
+        for c in comps:
+            dd = min(c['x0'] - bx0, bx1 - c['x1'], c['y0'] - by0, by1 - c['y1'])
+            if bb is None or dd < bb[0]:
+                bb = (dd, c)
+        if bb:
+            d, c = _mm(bb[0]), bb[1]
+            sev = ('fail' if d < smt['comp_edge_hard']
+                   else ('warn' if d < smt['comp_edge_min'] else 'info'))
+            bad = sev in ('fail', 'warn')
+            nd = smt['comp_edge_min'] - d if bad else None
+            F.append(Finding('comp_edge', '器件到板边', 'dfm', sev, 'place',
+                             '最小 %.3f mm @ %s%s'
+                             % (d, c['d'],
+                                ' —— 贴片机夹边会夹掉约 3mm，这颗会被轨道撞到'
+                                if d < smt['comp_edge_hard']
+                                else (' —— 不足 %.2f mm，要走 SMT 就得加工艺边'
+                                      % smt['comp_edge_min'] if d < smt['comp_edge_min'] else '')),
+                             d, smt['comp_edge_min'], c['d'],
+                             at=[[(c['x0'] + c['x1']) / 2.0, (c['y0'] + c['y1']) / 2.0]],
+                             need=nd,
+                             hint=_hint(nd, '%s 往板内挪 %s mil，或者拼板时在板外加 ≥%.0f mm 工艺边'
+                                            '（工艺边不算板框，不影响外形）'
+                                        % (c['d'], _mil(nd), smt['comp_edge_min'])) if bad else '',
+                             evidence=['器件包围盒到板框的最小距离；'
+                                       '工艺边可替代这条，但拼板后仍需留出夹持区']))
+
+        # 插件脚与贴片器件：官方口径是"插件脚附近 5mm 内有贴片器件则无法波峰焊"。
+        # 这条**只报 warn 不报 fail**：混装板走手工焊/选择性焊是常规做法，
+        # 判 fail 等于把每一块混装板都标红，反而没人看。
+        wg = None
+        for a in comps:
+            if not a['tht']:
+                continue
+            for b in comps:
+                if b is a or b['tht']:
+                    continue
+                for hp in a['holes']:
+                    hw, hh = geom.pad_dims(hp)
+                    hb = {'x0': hp['x'] - hw / 2.0, 'y0': hp['y'] - hh / 2.0,
+                          'x1': hp['x'] + hw / 2.0, 'y1': hp['y'] + hh / 2.0}
+                    d = _mm(_box_gap(hb, b))
+                    if wg is None or d < wg[0]:
+                        wg = (d, _ref(hp), b['d'], hp['x'], hp['y'],
+                              (b['x0'] + b['x1']) / 2.0, (b['y0'] + b['y1']) / 2.0)
+        if wg:
+            d, pref, bd = wg[0], wg[1], wg[2]
+            sev = 'warn' if d < smt['tht_smd_gap_min'] else 'info'
+            bad = sev == 'warn'
+            nd = smt['tht_smd_gap_min'] - d if bad else None
+            F.append(Finding('tht_smd_gap', '插件脚到贴片器件', 'dfm', sev, 'place',
+                             '最小 %.3f mm @ %s（插件脚）↔ %s（贴片）%s'
+                             % (d, pref, bd,
+                                '，波峰焊时锡会被吸走、贴片件易立碑；走手工/选择性焊则不受这条限制'
+                                if bad else ''),
+                             d, smt['tht_smd_gap_min'], '%s ↔ %s' % (pref, bd),
+                             at=[[wg[3], wg[4]], [wg[5], wg[6]]],
+                             need=nd,
+                             hint=_hint(nd, '%s 与 %s 之间再让开 %s mil，或者把插件工序放到贴片之后、'
+                                            '用选择性焊/手工焊' % (pref, bd, _mil(nd))) if bad else '',
+                             evidence=['只按插件脚与贴片器件包围盒量；判定依据是"能否整板波峰焊"，'
+                                       '不是能不能做']))
+
+    # --- 钢网与贴装的检查范围（明说查了什么、没查什么） ---
+    # 和 inner_scope 同一个原则：报告里必须能读出"这行结论覆盖到哪"。
+    # 缺数据时不是静默少几条，而是留一行写着为什么没查。
+    if smt:
+        st = ('已查 面积比/宽厚比（%s，按钢网厚 %.2f mm 折算）' % (osrc, thk)
+              if opens else '未查 面积比/宽厚比 —— %s' % osrc)
+        if comps:
+            pl = ('已查 器件间距/器件到板边/插件-贴片（%d 个器件，按位号聚合）' % len(comps))
+        else:
+            pl = ('未查 器件间距/器件到板边/插件-贴片 —— 数据里没有位号'
+                  '（Gerber 包不带器件信息，需要 EDA 导出的四件套）')
+        F.append(Finding('smt_scope', '钢网与贴装范围', 'dfm', 'info', 'place',
+                         '钢网：%s；贴装：%s。两者都未查 器件高度与 3D 干涉、拼板间碰撞、'
+                         '锡膏量/开孔内缩补偿（导出里没有高度、拼板和工艺补偿信息）'
+                         % (st, pl),
+                         None, None, '',
+                         evidence=['阈值的来源见装配档案 jlc-smt 的 _source；'
+                                   '钢网厚度由工厂按最小 PITCH 选，这里按档案的单一厚度折算'],
+                         count=1))
+
     # --- 内层检查范围（板上有内层才出现） ---
     # 为什么不是"静默多查几条"，而是一条显式的 INFO：用户必须知道哪些结论出自
     # 内层、哪些没有。不然"4 层板全绿"会被误读成"内层也没问题"。

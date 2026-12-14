@@ -8,13 +8,18 @@
  },
  "expect": {
   "counts": {
-   "fail": 1,
-   "warn": 5,
+   "fail": 2,
+   "warn": 7,
    "drc": 0,
-   "dfm": 12
+   "dfm": 18
   },
   "rules": {
    "silk_on_pad": "fail",
+   "comp_edge": "fail",
+   "comp_gap": "warn",
+   "tht_smd_gap": "warn",
+   "stencil_area_ratio": "info",
+   "stencil_aspect_ratio": "info",
    "via_hole_min": "warn",
    "mask_bridge": "warn",
    "slot_width": "warn",
@@ -24,7 +29,7 @@
    "trace_width": "info"
   },
   "silk_hits_min": 7,
-  "claim": "原生 DRC 0 违规，但 DFM 查出 7 处丝印压盘、5 项工艺贴限——DRC 结构上不做这些检查。",
+  "claim": "原生 DRC 0 违规，但 DFM 查出 7 处丝印压盘、器件距板边 0.72mm（贴片机夹边会撞）、12 对器件间距不足——DRC 结构上不做这些检查，钢网开孔与贴装两类它更一条都不查。",
   "expect_clean": [
    "via_annular_min",
    "via_hole_gap",
@@ -34,6 +39,8 @@
    "trace_width"
   ],
   "expect_values": {
+   "comp_edge": 0.72,
+   "comp_gap": 1.438,
    "pad_trace": 0.181,
    "mask_bridge": 0.166,
    "edge_copper": 0.381,

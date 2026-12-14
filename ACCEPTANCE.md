@@ -22,25 +22,30 @@
 | 立项目标 | 判定方式 | 实测 | 状态 |
 |---|---|---|---|
 | 接入 EDA 工程数据，非模拟 | `tools/` 脚本产出 + `cases/` 原始 JSON | 3 个真实工程（含 1 个人为改坏），导出可复现 | ✅ |
-| 识别板厂工艺边界违规 | 12 条规则，阈值外置在档案 | 见 README §4 | ✅ |
+| 识别板厂工艺边界违规 | 17 条规则，阈值外置在档案（板材档 + 装配档） | 见 README §4 | ✅ |
 | 与原生 DRC 并联而非替代 | `merge.py` 按类别合并，重复项降级 | case3：7 类缺陷中 3 类 DRC 亦报、5 类为盲区 | ✅ |
 | 定位到具体对象 | 每条 Finding 带位号/坐标 | 如 `D1.1, J1.1, J1.2, J1.3, J2.2, SW1.4` | ✅ |
-| 工艺可切换 | `profiles/*.json` | 双层↔四层切换后 WARN 5→3 | ✅ |
+| 工艺可切换 | `profiles/*.json`（板材档与装配档分开，装配档自动叠加） | 双层↔四层切换后 WARN 7→5；钢网厚度换成 0.12 mm 时面积比/宽厚比随之收紧 | ✅ |
 | 可复现 | `tests/run_cases.py` 退出码 | 三案例全部 PASS | ✅ |
-| 结论一眼看懂 | HTML 报告 + 控制台一句话结论 | 「不可直接下单 — 7 项越界，1 项踩线」 | ✅ |
+| 结论一眼看懂 | HTML 报告 + 控制台一句话结论 | 「不可直接下单 — 8 项越界，3 项踩线」 | ✅ |
 | 问题能定位 | 每条 fail/warn 带 `at` 坐标，落在俯视图上 | 测试断言"无坐标即失败" | ✅ |
 | 问题能落地修 | 每条 fail/warn 带 `hint`：还差多少 mm/mil + 指名对象 + 具体动作 | 断言"无改法即失败""差值为负即失败"；反向验证过会红 | ✅ |
 | 不退化（防假阳性） | `expect_clean`：指定规则必须保持干净 | 反向验证：改坏一个期望值 → 立刻变红、退出码 1 | ✅ |
 | 不退化（防漂移） | `expect_values`：实测间距 ±0.002 mm | 空间索引优化前后六项数值完全一致 | ✅ |
-| 规模可用 | `tools/bench.py --naive` 同机对照 | 4×4 阵列 1616 焊盘：20.52 s → 0.66 s（31×） | ✅ |
-| 平方项真的消掉了 | `bench.py --mask` 单规则计时 + `tests/run_mask.py` 逐位比对 | 阻焊桥 6×6（3636 焊盘）1.307 s → 0.055 s（23.6×）；真板/随机板/构造板上与全组合结果逐位相同（含是哪一对） | ✅ |
+| 规模可用 | `tools/bench.py --naive` 同机对照 | 4×4 阵列 1616 焊盘：35.72 s → 1.51 s（24×）；同一行内比较，别跨时刻比秒数 | ✅ |
+| 平方项真的消掉了 | `bench.py --mask` 单规则计时 + `tests/run_mask.py` 逐位比对 | 阻焊桥 6×6（3636 焊盘）2.069 s → 0.087 s（23.7×）；真板/随机板/构造板上与全组合结果逐位相同（含是哪一对） | ✅ |
 | 不只服务嘉立创 EDA | `--gerber` 通用入口（自写 RS-274X / Excellon 解析） | 直接读 Gerber 包，焊盘 101/101、过孔 52/52、板框一致 | ✅ |
-| 通用入口的结论可信 | `tools/crosscheck.py`：两条不共享代码的链对撞 | case3 反例板 12/12 条一致；case1 好板 9/12，3 条差异全部归因（铺铜私有导出不导、短段差异、0.4 μm 浮点） | ✅ |
-| 结论不随入口变 | 检测台上传 Gerber 包 vs `run.py --gerber` | 两者都是 FAIL 7 / WARN 1 | ✅ |
+| 通用入口的结论可信 | `tools/crosscheck.py`：两条不共享代码的链对撞 | case3 反例板 15/15 条一致（多出的钢网两项两路径同值）；case1 好板 12/15，3 条差异全部归因（铺铜私有导出不导、短段差异、0.4 μm 浮点） | ✅ |
+| 结论不随入口变 | 检测台上传 Gerber 包 vs `run.py --gerber` | 两者都是 FAIL 7 / WARN 1（Gerber 侧没有位号，贴装三条按「未查」写进报告） | ✅ |
 | 换套命名/换个 EDA 也认得出层 | `tests/run_naming.py`：全部改名、只留 X2 属性、含内层 | 四次判定一致（101 焊盘 / 52 过孔 / 7 FAIL / 1 WARN） | ✅ |
 | 多层板内层真的查了 | `tests/run_inner.py`：case1 克隆成四层，内层1 注 3 mil 细线、内层2 注贴边线 | 两条规则都 FAIL 且标明「内层1 / 内层2」；焊盘/过孔数不变（101/52，内层 flash 不算焊盘） | ✅ |
 | 不假装查了没查的东西 | 含内层时报告里有「内层检查范围」INFO + 逐层报告头说明 | 明写「已查 线宽/铜到板边」「内层焊盘间距、过孔环宽未检查，交给 EDA 的 DRC」 | ✅ |
 | 工艺档不拿双层标准判多层板 | 有内层时自动切 `jlc-4l-1oz` | 报告头写明自动换档；`run_inner.py` 断言档案 id 为 `jlc-4l-1oz` | ✅ |
+| 钢网开孔真的算了 | `tests/run_paste.py`：真数据 + 注入 0.06 mm 小开孔 | case1 最差开口 1.42 / 3.53 全绿；注入后面积比 0.29、宽厚比 0.60 双双 FAIL，并反解出「钢网薄到 ≤0.043 mm」这条改法 | ✅ |
+| 钢网两条链同值 | Gerber 的 `.GTP` vs EDA 的 `topPasteMask` | 同一个 U4.1 开窗：两条链都算出面积比 1.42、宽厚比 3.53 | ✅ |
+| 贴装（器件间距/到板边/插件-贴片）真的查了 | 按位号聚合成器件包围盒 | case1：间距 1.438 mm（12 对不足）、到板边 0.720 mm（FAIL）、插件-贴片 1.480 mm；case2：1.929 / 2.305 / 1.904 mm | ✅ |
+| 机械孔不被当成器件 | `run_paste.py` 断言 case2 的安装孔组 `'1'` 不在器件表里 | 器件数 65 → 64，0.000 mm 的假间距消失 | ✅ |
+| 缺数据时明说不查 | 去掉 `.GTP` / 只给 Gerber 包 | 钢网两条消失、scope 写「未查 面积比/宽厚比」；Gerber 包写「未查 器件间距/器件到板边/插件-贴片 —— 没有位号」 | ✅ |
 
 ## 三、三个测试案例（预期结果）
 
@@ -48,15 +53,17 @@
 
 | 案例 | 板子 | 原生 DRC | 本工具 | DRC 覆盖 | DRC 盲区 | 结果 |
 |---|---|---|---|---|---|---|
-| case1 | 555 呼吸灯板 41.9×34.3 mm，31 器件 | 0，passed | FAIL 1 / WARN 5 | 0 | 6 | PASS |
-| case2 | 另一工程 94.2×94.4 mm，64 器件，圆弧框 | 1，failed | FAIL 3 / WARN 2 | 0 | 4 | PASS |
-| case3 | 反例板（注入 7 类缺陷） | 54，failed | FAIL 7 / WARN 1 | 3 | 5 | PASS |
+| case1 | 555 呼吸灯板 41.9×34.3 mm，31 器件 | 0，passed | FAIL 2 / WARN 7 | 0 | 9 | PASS |
+| case2 | 另一工程 94.2×94.4 mm，64 器件，圆弧框 | 1，failed | FAIL 3 / WARN 5 | 0 | 7 | PASS |
+| case3 | 反例板（注入 7 类缺陷） | 54，failed | FAIL 8 / WARN 3 | 3 | 8 | PASS |
 
 case3 的注入清单与命中对照：见 `docs/evidence.md`。
 
 此外 `tests/run_ui.py` 覆盖检测台的四条上传链路（整套数据 / 仅几何 / zip / **Gerber 包**），
 后两者与实际拖进浏览器的输入完全一致；Gerber 包那条路径与"整套数据"给出同一个结论（FAIL 7 / WARN 1），
-只是 DRC 盲区多 3 项——因为 Gerber 里没有厂家的 DRC 结果，那 3 条只能由 DFM 自己兜。
+只是 DRC 盲区多 3 项——因为 Gerber 里没有厂家的 DRC 结果，那 3 条只能由 DFM 自己兜；
+而"整套数据"多出的 1 个 FAIL（器件到板边）与 2 个 WARN（器件间距、插件-贴片）反过来暴露了
+Gerber 包的信息缺口：没有位号就判不了贴装，报告里会写明这一点，不是静默少几条。
 
 ## 四、复现步骤
 
@@ -70,18 +77,18 @@ python tests/run_cases.py
 
 # 3a. 起界面，拖文件检测（不需要装 EDA）
 python app.py
-# 期望：浏览器打开 http://127.0.0.1:8000，拖入 cases/case3 整个目录 → 结论「不可直接下单 — 7 项越界，1 项踩线」
+# 期望：浏览器打开 http://127.0.0.1:8000，拖入 cases/case3 整个目录 → 结论「不可直接下单 — 8 项越界，3 项踩线」
 
 # 3b. 出可视化报告（一条命令，不用装 EDA）
 python run.py --case case3 --out out/case3 --open
-# 期望：out/case3/report.html 打开后能看到板子俯视图与 7 个 FAIL / 1 个 WARN 标记
+# 期望：out/case3/report.html 打开后能看到板子俯视图与 8 个 FAIL / 3 个 WARN 标记
 
 # 4. 从真实工程开始（需要本机装嘉立创 EDA 专业版）
 python run.py --project "/path/to/板.eprj3" --out out/ --open
 
 # 4b. 不装 EDA：直接把 Gerber 包丢进来（任何 EDA 导出的都行）
 python run.py --gerber cases/case3/gerber/Gerber.zip --out out/gb --open
-# 期望：与上面 --case case3 同一个结论「不可直接下单 — 7 项越界，1 项踩线」
+# 期望：与上面 --case case3 同一个结论「不可直接下单 — 8 项越界，3 项踩线」
 
 # 4c. 两条数据链对撞（case3 严格；case1 允许 3 条已归因差异）
 python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
@@ -97,6 +104,9 @@ python tests/run_inner.py
 python tests/run_mask.py
 python tools/bench.py --mask --sizes 1,2,4,6
 
+# 4g. 钢网与贴装（面积比/宽厚比/器件间距/到板边/插件-贴片 + 缺数据明说不查）
+python tests/run_paste.py
+
 # 5. 单案例、指定工艺档案（不要 HTML）
 python -m dfmkit.cli --dir cases/case3/geometry \
   --drc cases/case3/drc.json \
@@ -107,5 +117,6 @@ python -m dfmkit.cli --dir cases/case3/geometry \
 ## 五、明确不做的事
 
 - 不重写电气 DRC（间距/短路/悬空由 EDA 负责），避免与厂侧双重判定冲突。
-- 不做自动修复：微调建议留给工程师，工具只负责"定位 + 给依据"。
+- 不做自动修复：微调建议留给工程师，工具只负责"定位 + 给依据"（每条改法都由公式反解出"还差多少"）。
+- 不做 3D 结构干涉与拼板利用率：导出里没有器件高度与拼板信息，硬做就是编数据。
 - 不追求规则数量：新增规则必须能指回公开工艺依据，且必须有反例验证。

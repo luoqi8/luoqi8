@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="690" viewBox="0 0 1040 690" font-family="Microsoft YaHei, PingFang SC, Source Han Sans SC, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="716" viewBox="0 0 1040 716" font-family="Microsoft YaHei, PingFang SC, Source Han Sans SC, sans-serif">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="#5b6472"/>
@@ -8,7 +8,7 @@
     </marker>
   </defs>
 
-  <rect width="1040" height="690" fill="#ffffff"/>
+  <rect width="1040" height="716" fill="#ffffff"/>
   <text x="24" y="38" font-size="21" font-weight="700" fill="#1b2330">DFM Agent —— 与 DRC 并联的可制造性检查</text>
   <text x="24" y="62" font-size="13" fill="#5b6472">同一份报告回答：这块板下不下得了单。两条数据来源、一套引擎、四种输出。</text>
 
@@ -49,11 +49,12 @@
   <text x="600" y="162" font-size="12" fill="#6b4423">孔径 / 线宽 / 间距 / 短路</text>
   <text x="600" y="182" font-size="12" fill="#8a6a4b">电气正确性</text>
 
-  <rect x="584" y="212" width="212" height="98" rx="8" fill="#eef7f1" stroke="#a8cfba"/>
-  <text x="600" y="238" font-size="13" font-weight="700" fill="#1f5138">dfm.py 12 条工艺规则</text>
-  <text x="600" y="260" font-size="12" fill="#1f5138">孔 6 · 槽 1 · 铜 3 · 阻焊 1 · 丝印 1</text>
-  <text x="600" y="280" font-size="12" fill="#4a6b58">阈值外置 profiles/*.json</text>
-  <text x="600" y="300" font-size="12" fill="#4a6b58">geom.py 几何内核（精确距离）</text>
+  <rect x="584" y="206" width="212" height="112" rx="8" fill="#eef7f1" stroke="#a8cfba"/>
+  <text x="600" y="230" font-size="13" font-weight="700" fill="#1f5138">dfm.py 17 条工艺规则</text>
+  <text x="600" y="250" font-size="12" fill="#1f5138">孔 6 · 槽 1 · 铜 3 · 阻焊 1 · 丝印 1</text>
+  <text x="600" y="268" font-size="12" font-weight="700" fill="#1f5138">钢网 2 · 贴装 3（DRC 全无）</text>
+  <text x="600" y="288" font-size="12" fill="#4a6b58">阈值外置 profiles/*.json</text>
+  <text x="600" y="306" font-size="12" fill="#4a6b58">geom.py 几何内核（精确距离）</text>
 
   <path d="M796,157 L836,157 L836,182 L868,182" stroke="#b3541e" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
   <path d="M796,261 L836,261 L836,222 L868,222" stroke="#b3541e" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
@@ -80,7 +81,8 @@
   <!-- 关键数字 -->
   <text x="24" y="568" font-size="12" font-weight="700" fill="#8a929e">可复现的关键结论</text>
   <text x="24" y="592" font-size="12.5" fill="#1b2330">· 反例板 7 类注入缺陷全部命中；原生 DRC 报 54 项但只覆盖 3 类 → <tspan font-weight="700">5 类结构性盲区</tspan></text>
-  <text x="24" y="614" font-size="12.5" fill="#1b2330">· 两条不共享代码的数据链对撞：反例板 <tspan font-weight="700">12/12 条规则结论一致</tspan>；好板 9/12，3 条差异全部归因</text>
-  <text x="24" y="636" font-size="12.5" fill="#1b2330">· 4×4 阵列 1616 焊盘：<tspan font-weight="700">20.52 s → 0.66 s（31×）</tspan>，判定逐位不变（等价性有测试盯着）</text>
-  <text x="24" y="658" font-size="12.5" fill="#1b2330">· 纯软件 / 零硬件 / 无第三方依赖 / 运行期不调用大模型 —— <tspan fill="#5b6472">python tests/run_cases.py 退出码即结论</tspan></text>
+  <text x="24" y="614" font-size="12.5" fill="#1b2330">· 两条不共享代码的数据链对撞：反例板 <tspan font-weight="700">15/15 条规则结论一致</tspan>；好板 12/15，3 条差异全部归因</text>
+  <text x="24" y="636" font-size="12.5" fill="#1b2330">· 4×4 阵列 1616 焊盘：<tspan font-weight="700">35.72 s → 1.51 s（同刻 24×）</tspan>，判定逐位不变（等价性有测试盯着）</text>
+  <text x="24" y="658" font-size="12.5" fill="#1b2330">· 钢网与贴装 5 条规则（面积比 / 宽厚比 / 器件间距 / 到板边 / 插件-贴片）：<tspan font-weight="700">原生 DRC 一条都不查</tspan>；缺数据时报告明说「未查」</text>
+  <text x="24" y="682" font-size="12.5" fill="#1b2330">· 纯软件 / 零硬件 / 无第三方依赖 / 运行期不调用大模型 —— <tspan fill="#5b6472">python tests/run_cases.py 退出码即结论</tspan></text>
 </svg>

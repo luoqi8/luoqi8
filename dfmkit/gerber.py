@@ -379,10 +379,11 @@ def parse_drill(path):
 
 # ---------------------------------------------------------------- 包识别
 
-# 钢网层（paste）：不是阻焊层，不参与任何规则，必须挡在 mask 匹配之前。
-# 嘉立创导出的 Gerber_TopPasteMaskLayer.GTP 里含 "Top...Mask"，字母序又排在
-# TopSolderMask 前面，不先挡就会被当成 top_mask —— 钢网开窗是焊盘原尺寸，
-# 阻焊开窗还要外扩，两者混用会让阻焊桥宽度整体偏小。
+# 钢网层（paste）：不是阻焊层，必须挡在 mask 匹配之前——嘉立创导出的
+# Gerber_TopPasteMaskLayer.GTP 里含 "Top...Mask"，字母序又排在 TopSolderMask 前面，
+# 不先挡就会被当成 top_mask：钢网开孔是焊盘原尺寸，阻焊开窗还要外扩，两者混用
+# 会让阻焊桥宽度整体偏小。
+# 上层与下层钢网要分开存：钢网厚度/面积比是逐面的，混成一个 'paste' 只剩一层。
 _PASTE_PATTERNS = (r'\.gtp$', r'\.gbp$', r'paste')
 
 # 层名 → 角色。不同 EDA 的命名差异很大，按关键字匹配；顺序有意义（先特例后通配）。
@@ -530,6 +531,11 @@ def read_package(path):
         if r == 'inner':
             inners.append(f)              # 内层铜：单独排队，按层序编号
             continue
+        if r == 'paste':
+            # 上下钢网分开存（.GTP / .GBP）；只有一层的包也照此归类
+            side = 'paste_bot' if os.path.splitext(f)[1].lower() in ('.gbp',) else 'paste_top'
+            roles.setdefault(side, f)
+            continue
         if r and r not in roles:
             roles[r] = f
     # 内层顺序按文件名排（InnerLayer1/2、In1.Cu/In2.Cu、.G1/.G2 字母序都对）；
@@ -552,13 +558,14 @@ if __name__ == '__main__':
         for k, v in sorted(roles.items()):
             if k.startswith('_') or v is None:
                 continue
-            note = '   ← 钢网，不是阻焊层，不参与规则' if k == 'paste' else ''
+            note = '   ← 钢网层，钢网开孔规则用它（不是阻焊层）' \
+                if k.startswith('paste') else ''
             print('  %-12s %s%s' % (k, os.path.basename(v), note))
         for i, p in enumerate(roles.get('_inners') or []):
             print('  %-12s %s' % ('内层%d' % (i + 1), os.path.basename(p)))
         print()
         for k, v in sorted(roles.items()):
-            if k.startswith('_') or v is None or k == 'paste':
+            if k.startswith('_') or v is None:
                 continue
             if k.startswith('drill'):
                 D = parse_drill(v)

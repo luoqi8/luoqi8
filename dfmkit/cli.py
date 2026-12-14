@@ -68,6 +68,10 @@ def main(argv=None):
         for pid in profiles.list_ids():
             m, c = profiles.load(pid)
             print('%-14s %s' % (pid, m.get('name')))
+        for pid in profiles.list_ids('smt'):
+            m, _ = profiles.load(pid, with_smt=False)
+            print('%-14s %s（装配档：自动叠加到上面任一板材档，不用单独选）'
+                  % (pid, m.get('name')))
         return 0
 
     if not a.dir:
