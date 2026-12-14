@@ -385,6 +385,45 @@ FAIL  DFM  过孔焊环
 这三条都由断言守着：DFM 侧每个 fail/warn 必须有改法，且差值必须为正——
 改坏了测试直接红。
 
+### 改完再验一遍：二次复核
+
+改法是给工程师的，改完之后要回答的是另一个问题：**这次改到底修好了没有、有没有改坏。**
+一次检测的"FAIL 从 8 掉到 5"完全可能是错觉，所以复核不是重跑一遍看总数，而是拿两份
+报告**做差集**：
+
+```bash
+python run.py --case case3 --out out/case3                      # 第一遍，落 out/case3/report.json
+# …… 按改法改板子 ……
+python run.py --case case3 --out out/case3 --recheck out/case3/report.json
+```
+
+| 差集 | 什么意思 | 能不能算"修好" |
+|---|---|---|
+| 已修 | 之前 fail/warn，现在 info（带新值），或数据没变而这条不再成立 | 能 |
+| 新增（回归） | 之前没报，现在 fail/warn | —— |
+| 仍有 | 还是 fail/warn；实测变好也算"仍有"，只是标 `+0.107 mm` | 不能 |
+| 无法判定 | 这次**根本没产出这条结论**（缺丝印/位号/铺铜），消失 ≠ 修好 | **不能** |
+| 降级为「DRC 已覆盖」 | DFM 那条降成 INFO 是因为 DRC 报了同类，不是修好了 | 不能 |
+
+第五列是这个模块的全部价值。举个真实的：同一块板不给丝印层再跑，`silk_on_pad` 那条
+fail 会整条消失——总数少了 1，看着像修好了。复核把它列进「无法判定」，并把原因写在
+口径行里：`报告头新增：数据不全：未提供顶层丝印 GTO，丝印压焊盘未检查`。
+
+还有三类判定：
+
+- **变好 ≠ 修好**：`fail 0.198 → warn 0.305` 落在「仍有」+「改善」，不是「已修」；
+- **修一处冒一处**：无铜孔从 Ø0.2 改回 Ø2.2，`npth_hole_min` 进「已修」，
+  同时 `npth_void_min` 进「新增」——孔变大了，同一圈铜就贴得太近了。这正是复核要比的东西；
+- **口径换了不能比**：换了工艺档（双层↔四层）、换了数据源（EDA↔Gerber）、板框变了，
+  直接判「口径不同、不能比」，不许把"换了判据"说成"修好了"。
+
+退出码：`已闭合 / 没有变化` = 0，其余 = 1，所以能直接挂 CI 当"改完必须过"的门。
+`run.py` 会把对照表落到 `out/case3/recheck.md`；单独用也行：
+`python -m dfmkit.recheck before.json after.json --md diff.md`。
+
+复核**只做差集、不重算几何**：要复核的是两次检测的结论，而不是把结论再算一遍自证
+——那样两边永远一样。写回工程（自动改版图）是下一段的事，这里不做。
+
 ### 板子大了还跑得动吗
 
 几何检查里有焊盘×走线、焊盘×焊盘两类近平方级比较。给焊盘建 100 mil 均匀网格做邻域预筛
@@ -533,6 +572,7 @@ dfmkit/          核心包
   merge.py       两来源按类别合并、标注覆盖
   profiles.py    工艺档案加载与校验
   pipeline.py    流水线组装（被 run.py / app.py / tests 共用）
+  recheck.py     二次复核：两份报告做差集（已修 / 回归 / 仍有 / 无法判定），不重算
   render.py      单文件 HTML 报告（俯视图 + 定位）
   uipage.py      检测台页面（内联 CSS/JS）
   gparse.py      RS-274X 子集解析（取丝印）
@@ -543,7 +583,7 @@ dfmkit/          核心包
 cases/           三个案例：几何 JSON + DRC JSON + GTO + Gerber 包 + expected.json
 tests/           回归测试（计数、规则级别、覆盖、盲区下限、出图完整性、防假阳性/防漂移断言、
                  层识别鲁棒性 run_naming.py、多层内层 run_inner.py、阻焊桥等价性 run_mask.py、
-                 钢网与贴装 run_paste.py、铺铜对象化 run_pour.py）
+                 钢网与贴装 run_paste.py、铺铜对象化 run_pour.py、二次复核 run_recheck.py）
 tools/           EDA 侧数据导出（5 个 JS + export.py 驱动）+ bench.py 规模基准 + crosscheck.py 交叉验证
 docs/evidence.md 覆盖对照的证据链（实测数字、假阳性修复、配置对照）
 docs/goal-map.md 官方挑战目标逐句对齐（哪句做到了、哪句没有、怎么补）

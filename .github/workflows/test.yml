@@ -36,6 +36,8 @@ jobs:
         run: python tests/run_paste.py
       - name: 铺铜对象化（铜皮点名到块、数值不漂、孔落进铜里必红、负片让路、EDA 侧写「未查」）
         run: python tests/run_pour.py
+      - name: 二次复核（已修/回归/变好未闭合/没看所以消失 必须分开；复核要在覆盖旧报告之前读它）
+        run: python tests/run_recheck.py
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3

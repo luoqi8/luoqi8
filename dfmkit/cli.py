@@ -62,6 +62,9 @@ def main(argv=None):
     ap.add_argument('--json', help='输出 JSON 路径')
     ap.add_argument('--md', help='输出 Markdown 路径')
     ap.add_argument('--html', help='输出单文件 HTML 报告（板子俯视图 + 违规定位）')
+    ap.add_argument('--recheck', metavar='PREV.json',
+                    help='二次复核：与上一次的报告 JSON 做差集（改完再跑一遍，看修没修、有没有改坏）')
+    ap.add_argument('--recheck-md', help='把复核对照表写成 Markdown')
     a = ap.parse_args(argv)
 
     if a.list_profiles:
@@ -82,8 +85,18 @@ def main(argv=None):
     bw = (data['out'][2] - data['out'][0])
     bh = (data['out'][3] - data['out'][1])
     rep = Report(a.project, '%.1f × %.1f mm' % (bw * geom.MIL, bh * geom.MIL))
-    rep.meta = {'profile': pmeta, 'banner': profiles.describe(pmeta, caps),
-                'pads': len(data['pads']), 'vias': len(data['vias']), 'lines': len(data['lines'])}
+    banner = profiles.describe(pmeta, caps)
+    # 缺数据要说出来，**而且必须写进报告头**：二次复核就是靠这几句判断
+    # "结论少了"是修好了还是没看。少了这句，缺丝印层会被复核当成"已修"（实测踩过）。
+    if not a.silk:
+        banner = banner + ['数据不全：未提供顶层丝印 GTO，丝印压焊盘未检查']
+    if data.get('dropped_vias'):
+        banner = banner + ['数据不全：%d 个过孔缺孔径字段（未提供 vias_detail.json），'
+                           '过孔内径/焊环/孔壁间距三项未检查' % data['dropped_vias']]
+    rep.meta = {'profile': pmeta, 'banner': banner,
+                'pads': len(data['pads']), 'vias': len(data['vias']), 'lines': len(data['lines']),
+                # 复核要比对"口径"，数据源写成显式字段（Gerber 入口由 pipeline 写 'gerber'）
+                'source': 'eda'}
 
     for f in dfm.run(data, caps, a.silk):
         rep.add(f)
@@ -95,6 +108,22 @@ def main(argv=None):
         rep.findings = merge.merge(df, rep.findings)
 
     print(rep.text())
+    rc = 0
+    if a.recheck:
+        # 复核只是对撞两份结论，不重算：所以它能发现"这次看得少了"，
+        # 而自证式检查永远发现不了。有回归 / 无法判定时退出码非 0，能直接挂 CI。
+        from . import recheck
+        if not os.path.exists(a.recheck):
+            print('\n复核失败：找不到上一次的报告 %s' % a.recheck)
+            rc = 2
+        else:
+            res = recheck.diff(recheck.load(a.recheck), rep)
+            print('\n' + recheck.render_text(res))
+            if a.recheck_md:
+                open(a.recheck_md, 'w', encoding='utf-8').write(
+                    recheck.render_md(res, '%s · 二次复核' % a.project))
+            rc = 2 if res['verdict'] == 'uncomparable' else (
+                0 if res['verdict'] in ('fixed', 'noop') else 1)
     if a.json:
         json.dump(rep.to_dict(), open(a.json, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if a.md:
@@ -108,7 +137,7 @@ def main(argv=None):
             a.project, a.profile)
         open(a.html, 'w', encoding='utf-8').write(
             render.html(rep, data, silk_name=silk_name, command=cmd))
-    return 0
+    return rc
 
 
 if __name__ == '__main__':

@@ -48,6 +48,10 @@
 | 缺数据时明说不查 | 去掉 `.GTP` / 只给 Gerber 包 | 钢网两条消失、scope 写「未查 面积比/宽厚比」；Gerber 包写「未查 器件间距/器件到板边/插件-贴片 —— 没有位号」 | ✅ |
 | 铜皮能指名到块 | `tests/run_pour.py`：真 Gerber 包 + 几何级注入（把无铜孔搬进 GND 皮） | 8 块铺铜（顶 7 底 1）；`edge_copper` 的 `where` 是「铺铜区 #1（底层，1003.1 mm²）」且数值不变 0.2565；注入后 `npth_in_pour` FAIL、反解出 anti-pad Ø2.60 mm；`%LPC` 负片时该条让路并写明 | ✅ |
 | 铺铜数据缺失也说明白 | EDA 私有导出（`board_final.json`）不含铺铜 | `pour_scope` 写「未查 铺铜到板边、无铜孔是否落在铜里 —— 这个数据源不导铺铜」，而不是静默少两行 | ✅ |
+| 改完能判定"修好了没有" | `tests/run_recheck.py`：真数据注入 + 两份报告差集 | 3 mil→10 mil 判「已修」；反向判「回归」；Ø0.198→0.305 只算「仍有+改善」（变好≠修好）；Ø0.2→2.2 一边「已修」一边「新增」（修一处冒一处） | ✅ |
+| 「没查」不许冒充「修好」 | 同一块板再跑但不给丝印层 | `silk_on_pad` 整条消失 → 进「无法判定」并写明「报告头新增：数据不全：未提供顶层丝印 GTO」；退出码 1 | ✅ |
+| 换口径不给结论 | 双层档案 vs 四层档案 | 直接判「口径不同、不能比」（退出码 2），不把"换了判据"说成"修好了" | ✅ |
+| 复核不自证 | `diff(x, x)` | 一条变化都没有（noop/incomplete），因为它只做差集、不重算几何 | ✅ |
 
 ## 三、三个测试案例（预期结果）
 
@@ -111,6 +115,11 @@ python tests/run_paste.py
 
 # 4h. 铺铜对象化（8 块对象 / 铜到板边点名到块且数值不变 / 孔落进铜皮必红 / 负片让路 / EDA 侧写「未查」）
 python tests/run_pour.py
+
+# 4i. 二次复核（改完再跑：两份报告差集，区分已修 / 改坏 / 变好未闭合 / 没看所以消失）
+python tests/run_recheck.py
+python run.py --case case3 --out out/case3                      # 第一遍
+python run.py --case case3 --out out/case3 --recheck out/case3/report.json   # 改完再跑，出 recheck.md
 
 # 5. 单案例、指定工艺档案（不要 HTML）
 python -m dfmkit.cli --dir cases/case3/geometry \

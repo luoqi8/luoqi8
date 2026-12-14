@@ -12,13 +12,19 @@
     python run.py --case case3 --out out/case3
 
 产物：out/report.html（可点开看板子）、report.md、report.json，以及 report.txt 的控制台副本。
+
+改完再跑一遍、想看"到底修了没有"：
+
+    python run.py --case case3 --out out/case3 --recheck out/case3/report.json
+    # 复核是拿上一轮的 report.json 做差集（读在覆盖之前），另出 out/case3/recheck.md；
+    # 有回归 / 无法判定时退出码非 0，可直接挂 CI。
 """
 import argparse, json, os, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from dfmkit import render
+from dfmkit import recheck, render
 from dfmkit.pipeline import analyse, verdict
 
 
@@ -46,6 +52,8 @@ def main(argv=None):
     ap.add_argument('--profile', help='工艺档案 id（不填按层数自动选：有内层走多层档）')
     ap.add_argument('--export-args', default='', help='透传给 tools/export.py 的额外参数')
     ap.add_argument('--open', action='store_true', help='完成后打开 HTML 报告')
+    ap.add_argument('--recheck', metavar='PREV.json',
+                    help='二次复核：与上一轮的 report.json 做差集（先读进内存，不会被本轮覆盖）')
     a = ap.parse_args(argv)
 
     out = os.path.abspath(a.out)
@@ -94,6 +102,14 @@ def main(argv=None):
     rep, data = analyse(gdir, drc_path, silk if silk and os.path.exists(silk) else None,
                         name, a.profile)
 
+    # 复核要在写 report.json **之前**读进来：--out 常常就是上一轮的目录，
+    # 先写后读会把"改之前"换成"改之后"，两份一模一样、永远通过（这类 bug 最隐蔽）。
+    prev = None
+    if a.recheck:
+        if not os.path.exists(a.recheck):
+            sys.exit('复核失败：找不到上一轮的报告 %s' % a.recheck)
+        prev = recheck.load(a.recheck)
+
     # --- 3. 出报告 ---
     print('[3/3] 出报告 …')
     cmd = 'python run.py --case %s' % a.case if a.case else (
@@ -113,6 +129,17 @@ def main(argv=None):
     print()
     print(rep.text())
     print('\n结论：%s' % verdict(rep))
+    rc = 0
+    if prev is not None:
+        res = recheck.diff(prev, rep)
+        md = os.path.join(out, 'recheck.md')
+        with open(md, 'w', encoding='utf-8') as f:
+            f.write(recheck.render_md(res, '%s · 二次复核' % name))
+        print('\n' + recheck.render_text(res))
+        print('复核对照：%s' % md)
+        rc = 2 if res['verdict'] == 'uncomparable' else (
+            0 if res['verdict'] in ('fixed', 'noop') else 1)
+
     print('产物：%s（%s）' % (out, ', '.join(files)))
     print('耗时 %.1fs' % (time.time() - t0))
 
@@ -125,7 +152,7 @@ def main(argv=None):
                 subprocess.call(['open' if sys.platform == 'darwin' else 'xdg-open', h])
         except Exception as e:
             print('（自动打开失败：%s，手动打开 %s）' % (e, h))
-    return 0
+    return rc
 
 
 if __name__ == '__main__':

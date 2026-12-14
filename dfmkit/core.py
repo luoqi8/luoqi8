@@ -92,6 +92,21 @@ class Report:
             'findings': [asdict(f) for f in self.findings],
         }
 
+    @classmethod
+    def from_dict(cls, d):
+        """to_dict() 的逆操作：把一份存下来的报告读回来。
+
+        复核（`dfmkit/recheck.py`）靠它——两次检测之间只隔一份 JSON，不隔进程。
+        未知字段直接丢掉（`Finding` 加字段后老快照仍能读），缺字段用默认值，
+        **不在这里补任何结论**：读回来的就是当时写下的，不许"顺手重算"。
+        """
+        rep = cls(d.get('project') or '', d.get('board') or '')
+        rep.meta = d.get('meta') or {}
+        fields = Finding.__dataclass_fields__
+        rep.findings = [Finding(**{k: v for k, v in f.items() if k in fields})
+                        for f in (d.get('findings') or [])]
+        return rep
+
     def text(self):
         order = {'fail': 0, 'warn': 1, 'info': 2}
         rows = sorted(self.findings, key=lambda f: (order[f.severity], f.source, f.rule_id))

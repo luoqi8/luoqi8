@@ -57,5 +57,9 @@ if annular < caps['via_annular_min']:
 - `dfmkit/profiles/*.json` 的阈值来源注释（每条都有 `_source`）
 - `tests/run_cases.py` 的回归闸门（改坏了立刻红）
 
+改完之后要判断"修没修好"，别看总数，跑 `tests/run_recheck.py`：
+它把「已修 / 改坏 / 变好但没闭合 / 这次没看所以消失」四件事分开——
+只看 FAIL 从 8 掉到 5 会把"少看一张图"当成"修了三条"。
+
 唯一需要模型判断的地方是**阈值口径**——工厂工艺能力是业务知识，不在代码里，
 所以每条阈值都在 JSON 里写了 `_source` 指向嘉立创的公开页面，方便复核。
