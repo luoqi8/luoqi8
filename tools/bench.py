@@ -55,14 +55,15 @@ def tile(base, k, layers=2):
     """
     if base is None:
         base = load_data(_CASE)
-    w = base['out'][2] - base['out'][0]
-    h = base['out'][3] - base['out'][1]
+    x0, y0 = base['out'][0], base['out'][1]
+    w = base['out'][2] - x0
+    h = base['out'][3] - y0
     gap = 200.0
     pads, vias, lines = [], [], []
     for ix in range(k):
         for iy in range(k):
-            dx = ix * (w + gap)
-            dy = iy * (h + gap)
+            dx = ix * (w + gap) - x0
+            dy = iy * (h + gap) - y0
             pads += [_shift(p, dx, dy) for p in base['pads']]
             vias += [_shift(p, dx, dy) for p in base['vias']]
             lines += [_shift(p, dx, dy) for p in base['lines']]

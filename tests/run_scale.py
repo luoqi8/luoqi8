@@ -33,13 +33,16 @@ def ok(cond, msg):
 
 def tile(base, k, layers=2, unique_refs=True):
     """把一块板平铺 k×k（间距 200 mil）。位号加 @ixiy 后缀：副本是不同器件。"""
-    w = base['out'][2] - base['out'][0]
-    h = base['out'][3] - base['out'][1]
+    x0, y0 = base['out'][0], base['out'][1]
+    w = base['out'][2] - x0
+    h = base['out'][3] - y0
     gap = 200.0
     pads, vias, lines = [], [], []
     for ix in range(k):
         for iy in range(k):
-            dx, dy = ix * (w + gap), iy * (h + gap)
+            # 归零：board_final 的外框原点不一定是 0（case2 是 -7.07/0.106），
+            # 不平移的话副本会比整体围框偏出去，comp_edge/edge_copper 会被切边。
+            dx, dy = ix * (w + gap) - x0, iy * (h + gap) - y0
             for p in base['pads']:
                 o = copy.deepcopy(p)
                 o['x'] += dx
@@ -90,6 +93,18 @@ def main():
        % (sorted(set(s4) - set(s1)), sorted(set(s1) - set(s4))))
     diff = {r: (s1[r], s4[r]) for r in s1 if r in s4 and s1[r] != s4[r]}
     ok(not diff, '九条规则的实测最小值与单板完全相同（逐位）；不一致：%s' % diff)
+
+    print('== case2（94×94 mm 大板，外框原点不为 0）平铺 4×4（3680 焊盘）：同样逐位一致')
+    b2 = load_data(os.path.join(ROOT, 'cases', 'case2', 'geometry'))
+    s1b = _hot(dfm.run(b2, caps))
+    big2 = tile(b2, 4)
+    ok(len(big2['pads']) == 3680, 'case2 4×4 → 3680 焊盘（230×16）')
+    s4b = _hot(dfm.run(big2, caps))
+    ok(set(s4b) == set(s1b), 'case2 规则集不变（多 %s / 少 %s）'
+       % (sorted(set(s4b) - set(s1b)), sorted(set(s1b) - set(s4b))))
+    ok(all(s1b[r] == s4b.get(r) for r in s1b),
+       'case2 六条规则的实测最小值与单板逐位相同：%s'
+       % {r: (s1b[r], s4b.get(r)) for r in s1b if s1b[r] != s4b.get(r)})
 
     print('== 多层：2×2 + 内层复制（4 层）不报错，内层口径正常')
     b3 = load_data(os.path.join(ROOT, 'cases', 'case3', 'geometry'))
