@@ -582,14 +582,18 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     pour_row = None                # (距离 mil, 对象, mm)：最近一块铺铜，供 scope 行复用
     grid = _PadGrid(pads, cell=100.0)     # 只做邻域预筛，判定仍走精确几何
 
-    # 网络组的可信度。EDA 私有导出带真网络名，可以直接信；Gerber 里没有网络名，
-    # 只能靠几何连通性反推，密集区会把两个网络误并成一组。某组占焊盘数过多
-    # （超过 30%），就认为反推不可靠：这时**不能**拿它当"同网"跳过检查，
-    # 否则整条规则会被静默跳过——实测出现过 pad_trace 一个结果都不产出。
+    # 网络组的可信度。**只有 Gerber 入口的网络是几何反推的**：密集区会把两个网络
+    # 误并成一组，某组占焊盘数过多（超过 30%）就认为反推不可靠——这时**不能**拿它
+    # 当"同网"跳过检查，否则整条规则会被静默跳过（实测出现过 pad_trace 一个结果都不产出）。
+    #
+    # EDA 私有导出带的是编辑器里的真网络名，**再大也不能降级**：GND 占 30%+ 焊盘
+    # 在真实板上很常见（case2 的 GND 已经占 24.8%），把它当"假网络"的后果是同网过滤
+    # 失效、同网走线被报成"焊盘到线边"。可信不可信是数据源属性，不是网络大小属性。
     import collections as _col
     _cnt = _col.Counter(p.get('net') for p in pads if p.get('net'))
     _cap = max(6, len(pads) * 3 // 10)
-    weak_nets = {k for k, v in _cnt.items() if v > _cap}
+    _inferred = data.get('source') == 'gerber'
+    weak_nets = {k for k, v in _cnt.items() if v > _cap} if _inferred else set()
 
     # --- 过孔孔径 ---
     if vias:

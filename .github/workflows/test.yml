@@ -44,6 +44,8 @@ jobs:
         run: python tests/run_cost.py
       - name: 铺铜×异网铜间距（判据不依赖网络 / 索引与全遍历逐位等价 / 辐条算相连 / 负片跳过）
         run: python tests/run_pour_gap.py
+      - name: 网络依赖审计（24 条规则只有 pad_trace 用网络名 / weak_nets 只对 Gerber / 经铺铜接触并组）
+        run: python tests/run_net.py
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3

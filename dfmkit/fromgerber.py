@@ -78,7 +78,7 @@ class _NetBuilder(object):
             self.parent[ra] = rb
 
 
-def _build_nets(pads, vias, lines):
+def _build_nets(pads, vias, lines, pours=None):
     """返回 {键: 'N<组号>'}。
 
     接触判定用毫米级容差：端点距焊盘中心在 pad 半尺寸内即视为连通。
@@ -141,6 +141,43 @@ def _build_nets(pads, vias, lines):
             if (abs(first[2][0] - other[2][0]) <= 0.01 and
                     abs(first[2][1] - other[2][1]) <= 0.01):
                 nb.union((first[0], first[1]), (other[0], other[1]))
+
+    # ---- 经铺铜连通：与同一块铜皮相触的线/焊盘/过孔并成一组（按多边形接触反推） ----
+    # 上面两条（端点落进焊盘 / 端点重合）都要求端点直接相接；但**经铺铜连通的铜**
+    # 端点从不相接：走线端点在 anti-pad 里，只压在铜皮上；焊盘只靠辐条连进铜皮。
+    # 实测 case1 的 101 个焊盘被拆成 55 组（同一块板 EDA 真网只有 26 个）；底层那块
+    # 1003 mm² 铺铜同时贴着 N7(6) / N54(2) / N55(1) / N87(1) 四组走线——它们本来就是
+    # 同一个网的铜。不并进来，pad_trace 的"同网跳过"认得的是四个假网络，
+    # 同网走线离同网焊盘近一点就会被报成"焊盘到线边"。
+    # 判据：线段/焊盘与铜皮多边形距离为 0（相触、穿过，或落在铜里）。
+    # 负片铺铜（%LPC）不参与：那是"挖空"，几何上"相触"的是洞不是铜。
+    # 跨层不算（铜皮只在它自己那层连铜）。
+    if pours:
+        from .dfm import _EdgeIndex      # 迟导入：dfm 不反向依赖 fromgerber
+        for k, p in enumerate(pours):
+            if p.get('neg'):
+                continue
+            lay = p.get('lay')
+            idx = _EdgeIndex(p['poly'])
+            tag = ('pour', k)
+            for i, l in enumerate(lines):
+                if l[3] != lay:
+                    continue
+                d = idx.seg_gap(l[0], l[1], 1.0)
+                if d is not None and d <= 1e-9:
+                    nb.union(tag, ('l', i))
+            for i, q in enumerate(pads):
+                ql = q.get('layer') or 12
+                if ql != 12 and ql != lay:
+                    continue
+                d = idx.pad_gap(q, 1.0)
+                if d is not None and d <= 1e-9:
+                    nb.union(tag, ('p', i))
+            for i, v in enumerate(vias):
+                d = idx.pad_gap({'x': v['x'], 'y': v['y'], 'rot': 0,
+                                 'pad': ['ELLIPSE', v['d'], v['d'], 0]}, 1.0)
+                if d is not None and d <= 1e-9:
+                    nb.union(tag, ('v', i))
 
     # 同位置的 pad 与 via 视为连通（过孔打在焊盘上），容差 0.5 mil。
     # 两个单面焊盘贴在同一坐标但一上一下（双面贴装）不算连通——只有通孔才算。
@@ -438,7 +475,7 @@ def load_package(path, use_bottom=True):
                          % (matched, len(pads), exp_default))
 
     # ---- 网络重建 ----
-    nets = _build_nets(pads, vias, lines)
+    nets = _build_nets(pads, vias, lines, pours)
     for i, p in enumerate(pads):
         p['net'] = nets.get(('p', i), '')
     for i, v in enumerate(vias):
