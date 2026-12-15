@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1240" viewBox="0 0 1600 1240" font-family="Microsoft YaHei, PingFang SC, Source Han Sans SC, sans-serif">
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+    <path d="M0 0 L10 5 L0 10 z" fill="#8a929e"/>
+  </marker>
+</defs>
+<rect x="0" y="0" width="1600" height="1240" rx="0" fill="#f4f5f3" stroke="none" stroke-width="1"/>
+<rect x="0" y="0" width="1600" height="96" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<line x1="0" y1="96" x2="1600" y2="96" stroke="#dfe3e0"/>
+<text x="40" y="52" font-size="27" fill="#1c2321" font-weight="700">DFM Agent · 技术图</text>
+<text x="40" y="78" font-size="13.5" fill="#5b6472">与原生 DRC 并联的可制造性检查 —— 23 条工艺规则 · 两条独立数据链 · 二次复核与受限修复闭环</text>
+<rect x="1281.04" y="32" width="278.96" height="32" rx="16" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="1420.52" y="53" font-size="12" fill="#5b6472" text-anchor="middle">python tests/run_cases.py 退出码即结论</text>
+<rect x="1161.04" y="32" width="110" height="32" rx="16" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="1216.04" y="53" font-size="12" fill="#5b6472" text-anchor="middle">运行期不调模型</text>
+<rect x="991.1199999999999" y="32" width="159.92000000000002" height="32" rx="16" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="1071.08" y="53" font-size="12" fill="#5b6472" text-anchor="middle">纯软件 · 零第三方依赖</text>
+<text x="40" y="134" font-size="15" fill="#1c2321" font-weight="700">① 数据流：一条发现从哪来、到哪去</text>
+<rect x="40" y="146" width="4" height="16" rx="0" fill="#1f5138" stroke="none" stroke-width="1"/>
+<rect x="40" y="146" width="280" height="196" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="54" y="172" font-size="13.5" fill="#1c2321" font-weight="700">数据源 · 两条路</text>
+<text x="54" y="196.0" font-size="11.8" fill="#5b6472">嘉立创 EDA 私有导出：board_final /</text>
+<text x="54" y="216.5" font-size="11.8" fill="#5b6472">mask_pads / vias_detail / DRC / GTO</text>
+<text x="54" y="237.0" font-size="11.8" fill="#5b6472">（带真网络名，字段最全）</text>
+<text x="54" y="257.5" font-size="11.8" fill="#5b6472">Gerber + Excellon 包：任何 EDA 都能出</text>
+<text x="54" y="278.0" font-size="11.8" fill="#5b6472">（网络靠几何连通反推）</text>
+<text x="54" y="298.5" font-size="11.8" fill="#5b6472">→ 归一为同一 data 结构</text>
+<line x1="324" y1="244" x2="340" y2="244" stroke="#8a929e" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="344" y="146" width="280" height="196" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="358" y="172" font-size="13.5" fill="#1f5138" font-weight="700">几何内核  dfmkit/geom.py</text>
+<text x="358" y="196.0" font-size="11.8" fill="#1c2321">焊盘 = 胶囊（OVAL/ELLIPSE）或矩形</text>
+<text x="358" y="216.5" font-size="11.8" fill="#1c2321">铺铜 = G36/G37 多边形 + 描边环对象化</text>
+<text x="358" y="237.0" font-size="11.8" fill="#1c2321">成对距离：点 / 线段 / 焊盘 / 多边形</text>
+<text x="358" y="257.5" font-size="11.8" fill="#1c2321">网格预筛 + 半径收敛 → 4×4 阵列</text>
+<text x="358" y="278.0" font-size="11.8" fill="#1c2321">同刻 24×（1.51 s vs 35.72 s）</text>
+<line x1="628" y1="244" x2="644" y2="244" stroke="#8a929e" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="648" y="146" width="280" height="196" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="662" y="172" font-size="13.5" fill="#1f5138" font-weight="700">规则引擎  dfmkit/dfm.py · 23 条</text>
+<rect x="660" y="186" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
+<text x="699.0" y="203" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">孔与环 7</text>
+<rect x="729" y="186" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
+<text x="768.0" y="203" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">槽 1</text>
+<rect x="798" y="186" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
+<text x="837.0" y="203" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">铜与线 4</text>
+<rect x="660" y="217" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
+<text x="699.0" y="234" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">阻焊丝印 2</text>
+<rect x="729" y="217" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
+<text x="768.0" y="234" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">钢网贴装 5</text>
+<rect x="798" y="217" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
+<text x="837.0" y="234" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">2D 结构 2</text>
+<rect x="660" y="248" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
+<text x="699.0" y="265" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">铺铜间距 2</text>
+<text x="662" y="300" font-size="11.5" fill="#5b6472">阈值全部外置档案（jlc-2l/4l-1oz + jlc-smt），</text>
+<text x="662" y="317" font-size="11.5" fill="#5b6472">每条附 _source 指向依据页；换厂只换 JSON</text>
+<line x1="932" y1="244" x2="948" y2="244" stroke="#8a929e" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="952" y="146" width="280" height="196" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="966" y="172" font-size="13.5" fill="#1c2321" font-weight="700">判定 · 合并  drc.py + merge.py</text>
+<text x="966" y="196.0" font-size="11.8" fill="#1c2321">原生 DRC 适配（规则 id 归一）</text>
+<text x="966" y="216.5" font-size="11.8" fill="#1c2321">同类命中：留 DRC 条，DFM 降为 INFO</text>
+<text x="966" y="237.0" font-size="11.8" fill="#1c2321">→ 可量化「DRC 覆盖 / DRC 盲区」</text>
+<text x="966" y="257.5" font-size="11.8" fill="#1c2321">Finding：实测 · 下限 · 余量 · 位置</text>
+<text x="966" y="278.0" font-size="11.8" fill="#1c2321">改法 · 证据</text>
+<line x1="1236" y1="244" x2="1252" y2="244" stroke="#8a929e" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="1256" y="146" width="280" height="196" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="1270" y="172" font-size="13.5" fill="#1c2321" font-weight="700">四种出口  report.*</text>
+<text x="1270" y="196.0" font-size="11.8" fill="#1c2321">report.html：俯视图 + 违规定位（单文件）</text>
+<text x="1270" y="216.5" font-size="11.8" fill="#1c2321">report.md / .txt / .json</text>
+<text x="1270" y="237.0" font-size="11.8" fill="#1c2321">recheck.md：二次复核对照表</text>
+<text x="1270" y="257.5" font-size="11.8" fill="#1c2321">repair.md：修复 / 回滚账本</text>
+<text x="1270" y="278.0" font-size="11.8" fill="#1c2321">成本粗估（相对模型，不是报价）</text>
+<text x="40" y="372" font-size="15" fill="#1c2321" font-weight="700">② 四项核心机制：每条结论都站得住、每个副作用都被复核</text>
+<rect x="40" y="384" width="4" height="16" rx="0" fill="#1f5138" stroke="none" stroke-width="1"/>
+<rect x="40" y="396" width="740" height="152" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<rect x="40" y="408" width="4" height="20" rx="2" fill="#1f5138" stroke="none" stroke-width="1"/>
+<text x="56" y="424" font-size="13.5" fill="#1f5138" font-weight="700">机制 1 · 「面」的距离与两层索引</text>
+<line x1="54" y1="436" x2="766" y2="436" stroke="#dfe3e0"/>
+<text x="56" y="458.0" font-size="12" fill="#1c2321">多边形 × 线段 / 胶囊 / 矩形：多边形边 × 焊盘骨架成对求距；穿越或落在铜里判 0</text>
+<text x="56" y="478.5" font-size="12" fill="#1c2321">双层索引：100 mil 网格（近邻）+ 100 mil 水平带（射线法 inside，只取同带边）</text>
+<text x="56" y="499.0" font-size="12" fill="#1c2321">半径 5 mil 起 ×4 扩张：某轮最小值 ≤ 该轮半径 → 必为全局最小</text>
+<text x="56" y="519.5" font-size="12" fill="#1c2321">不变量：网格版 == 逐边全遍历（200 线段 × 600 点断言）；case1 Gerber 0.62 s，</text>
+<text x="56" y="540.0" font-size="12" fill="#1c2321">2000 边合成铺铜 0.42 s（全遍历 7 s 量级）</text>
+<rect x="820" y="396" width="740" height="152" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<rect x="820" y="408" width="4" height="20" rx="2" fill="#1f5138" stroke="none" stroke-width="1"/>
+<text x="836" y="424" font-size="13.5" fill="#1f5138" font-weight="700">机制 2 · 铺铜 × 异网铜：不反推网络</text>
+<line x1="834" y1="436" x2="1546" y2="436" stroke="#dfe3e0"/>
+<text x="836" y="458.0" font-size="12" fill="#1c2321">实测反推不成立：8 块铺铜与 0 个焊盘相触；4139 段线里 3849 段是铺铜描边</text>
+<text x="836" y="478.5" font-size="12" fill="#1c2321">判据：距离 = 0 → 连在一起（同网汇流；整段落在铜里 = 热焊盘辐条也算）不计间距</text>
+<text x="836" y="499.0" font-size="12" fill="#1c2321">0 &lt; 距离 &lt; 下限 → 没连上就说明是异网铜，间距必须够 → 报</text>
+<text x="836" y="519.5" font-size="12" fill="#1c2321">必须减半个线宽：10 mil 的线不减就差 0.127 mm = 一整条下限</text>
+<text x="836" y="540.0" font-size="12" fill="#1c2321">真数据：case1 到线 0.226 mm / 到盘 0.353 mm；case3 抓到 0.003 mm → FAIL</text>
+<rect x="40" y="566" width="740" height="152" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<rect x="40" y="578" width="4" height="20" rx="2" fill="#1f5138" stroke="none" stroke-width="1"/>
+<text x="56" y="594" font-size="13.5" fill="#1f5138" font-weight="700">机制 3 · 二次复核：差集，不是重算</text>
+<line x1="54" y1="606" x2="766" y2="606" stroke="#dfe3e0"/>
+<text x="56" y="628.0" font-size="12" fill="#1c2321">两份 report.json 纯差集：已修（带新值）/ 新增回归 / 仍有（变好也在此，另标 +Δ）</text>
+<text x="56" y="648.5" font-size="12" fill="#1c2321">无法判定（这次没产出）/ 留档少（INFO 消失）—— 只有「已修」能算修好</text>
+<text x="56" y="669.0" font-size="12" fill="#1c2321">口径指纹：source / profile / board 变了 → 不可比（退出码 2）；复核先读旧报告再覆盖</text>
+<text x="56" y="689.5" font-size="12" fill="#1c2321">退出码 0 / 1 / 2 直接挂 CI；执法案例：无铜孔 Ø0.2→2.2，一边「已修」一边「新增」</text>
+<text x="56" y="710.0" font-size="12" fill="#1c2321">最危险的一条：没给丝印层 → silk_on_pad 消失，必须判「无法判定」而不是「已修」</text>
+<rect x="820" y="566" width="740" height="152" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<rect x="820" y="578" width="4" height="20" rx="2" fill="#1f5138" stroke="none" stroke-width="1"/>
+<text x="836" y="594" font-size="13.5" fill="#1f5138" font-weight="700">机制 4 · 受限自动修复：改 → 验 → 归因 → 只留干净的</text>
+<line x1="834" y1="606" x2="1546" y2="606" stroke="#dfe3e0"/>
+<text x="836" y="628.0" font-size="12" fill="#1c2321">白名单 5 类、只加大：过孔内径 / 过孔焊盘 / 无铜孔径 / 槽宽 / 线宽；其余逐条写明不改理由</text>
+<text x="836" y="648.5" font-size="12" fill="#1c2321">同图元补铜：孔加 δ 铜也加 δ，焊环锁死（不加则环宽 0.152→0.130，当场判回归）</text>
+<text x="836" y="669.0" font-size="12" fill="#1c2321">写回工程副本 .epcb2 行级（原工程 0 字节动）；.dfmbak 快照逐字节回滚；重放式回滚</text>
+<text x="836" y="689.5" font-size="12" fill="#1c2321">真机闭环：56 处 → 原生 DRC 归因到 via_hole_min → 重放只留槽宽 → 已修 1 / 新增 0</text>
+<text x="836" y="710.0" font-size="12" fill="#1c2321">实测 3 轮：改 56 → 回归 3 处 → 归因撤 via_hole_min → 终局已修 1、新增 0（FAIL 2→2）</text>
+<text x="40" y="762" font-size="15" fill="#1c2321" font-weight="700">③ 实测：三块板、两组对照、一轮真机闭环</text>
+<rect x="40" y="774" width="4" height="16" rx="0" fill="#1f5138" stroke="none" stroke-width="1"/>
+<rect x="40" y="790" width="840" height="198" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="56" y="816" font-size="12" fill="#5b6472" font-weight="600">案例</text>
+<text x="190" y="816" font-size="12" fill="#5b6472" font-weight="600">规模 / 器件</text>
+<text x="440" y="816" font-size="12" fill="#5b6472" font-weight="600">原生 DRC</text>
+<text x="560" y="816" font-size="12" fill="#5b6472" font-weight="600">本工具</text>
+<text x="730" y="816" font-size="12" fill="#5b6472" font-weight="600">DRC 盲区</text>
+<line x1="52" y1="826" x2="868" y2="826" stroke="#dfe3e0"/>
+<text x="56" y="852" font-size="12.5" fill="#1c2321" font-weight="600">case1 · 555 呼吸灯板</text>
+<text x="190" y="852" font-size="12" fill="#5b6472">41.9×34.3 mm · 31 器件</text>
+<text x="440" y="852" font-size="12" fill="#1c2321">0（passed）</text>
+<text x="560" y="852" font-size="12" fill="#1c2321" font-weight="600">FAIL 2 / WARN 8</text>
+<text x="730" y="852" font-size="12" fill="#b47000" font-weight="700">10 项</text>
+<line x1="52" y1="864" x2="868" y2="864" stroke="#dfe3e0" stroke-dasharray="3 4"/>
+<text x="56" y="890" font-size="12.5" fill="#1c2321" font-weight="600">case2 · 圆弧框板</text>
+<text x="190" y="890" font-size="12" fill="#5b6472">94.2×94.4 mm · 64 器件</text>
+<text x="440" y="890" font-size="12" fill="#1c2321">1（failed）</text>
+<text x="560" y="890" font-size="12" fill="#1c2321" font-weight="600">FAIL 3 / WARN 5</text>
+<text x="730" y="890" font-size="12" fill="#b47000" font-weight="700">7 项</text>
+<line x1="52" y1="902" x2="868" y2="902" stroke="#dfe3e0" stroke-dasharray="3 4"/>
+<text x="56" y="928" font-size="12.5" fill="#1c2321" font-weight="600">case3 · 反例板（7 类注入）</text>
+<text x="190" y="928" font-size="12" fill="#5b6472">41.9×34.3 mm · 31 器件</text>
+<text x="440" y="928" font-size="12" fill="#1c2321">54（failed）</text>
+<text x="560" y="928" font-size="12" fill="#1c2321" font-weight="600">FAIL 8 / WARN 4</text>
+<text x="730" y="928" font-size="12" fill="#b47000" font-weight="700">9 项</text>
+<text x="56" y="972" font-size="11" fill="#5b6472">注：两条数据链交叉验证 16/16 条规则同结论；另有 7 条为单边（贴装 / 2D 结构需位号，铺铜类需铜皮多边形）</text>
+<rect x="900" y="790" width="320" height="84" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="916" y="824" font-size="21" fill="#1f5138" font-weight="700">23 条规则</text>
+<text x="916" y="846" font-size="11" fill="#5b6472">7 类阈值来源全部外置档案；DRC 一条都不查的有 9</text>
+<text x="916" y="863" font-size="11" fill="#5b6472"> 类</text>
+<rect x="1240" y="790" width="320" height="84" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="1256" y="824" font-size="21" fill="#1f4e79" font-weight="700">24×</text>
+<text x="1256" y="846" font-size="11" fill="#5b6472">同刻 1616 焊盘：35.72 s → 1.51 s</text>
+<text x="1256" y="863" font-size="11" fill="#5b6472">，判定逐位不变</text>
+<rect x="900" y="882" width="320" height="84" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="916" y="916" font-size="21" fill="#1f5138" font-weight="700">56 → 1</text>
+<text x="916" y="938" font-size="11" fill="#5b6472">真机闭环：改 56 处 → 复核抓回归 3 处 → 归</text>
+<text x="916" y="955" font-size="11" fill="#5b6472">因撤 1 类 → 净修 1、新增 0</text>
+<rect x="1240" y="882" width="320" height="84" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="1256" y="916" font-size="21" fill="#1f4e79" font-weight="700">0.226 / 0.353</text>
+<text x="1256" y="938" font-size="11" fill="#5b6472">铺铜到异网走线 / 焊盘最小间距 mm（case1）；</text>
+<text x="1256" y="955" font-size="11" fill="#5b6472">case3 抓到 0.003 mm</text>
+<text x="40" y="1018" font-size="15" fill="#1c2321" font-weight="700">④ 边界与口径：不做的写明白，不装的写出来</text>
+<rect x="40" y="1030" width="4" height="16" rx="0" fill="#1f5138" stroke="none" stroke-width="1"/>
+<rect x="40" y="1044" width="740" height="120" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="56" y="1070" font-size="13" fill="#b47000" font-weight="700">明确不做（并给理由）</text>
+<text x="56" y="1094" font-size="11.8" fill="#1c2321">· 3D 高度干涉：导出无器件高度字段，2D 重叠/安装孔让位已查，3D 明说未查</text>
+<text x="56" y="1114" font-size="11.8" fill="#1c2321">· 直接报价：成本是自拟相对模型（系数外置、_source 留空），只给区间与敏感项</text>
+<text x="56" y="1134" font-size="11.8" fill="#1c2321">· 自由排样：V-CUT 一刀切只能规则阵列，故利用率是上界；Mark 点/拼板/V-CUT 未覆盖</text>
+<rect x="820" y="1044" width="740" height="120" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
+<text x="836" y="1070" font-size="13" fill="#1f5138" font-weight="700">不装的（口径写进报告）</text>
+<text x="836" y="1094" font-size="11.8" fill="#1c2321">· 缺数据就写「未查」（scope 行），默认值不静默兜底：EDA 不导铺铜 → 铺铜类整类明说</text>
+<text x="836" y="1114" font-size="11.8" fill="#1c2321">· 网络反推不成立就换判据（0 距离判据不需要网络名）；不猜、不假装知道</text>
+<text x="836" y="1134" font-size="11.8" fill="#1c2321">· 口径变化（换档案/换数据源/换板框）直接判「不可比」，不把换判据说成修好了</text>
+<line x1="40" y1="1196" x2="1560" y2="1196" stroke="#dfe3e0"/>
+<text x="40" y="1218" font-size="11.5" fill="#5b6472">证据链：docs/evidence.md §1–§16 · 回归 11 套 tests/ · 对照：proposal.md / goal-map.md / ACCEPTANCE.md</text>
+<text x="1560" y="1218" font-size="11.5" fill="#5b6472" text-anchor="end">单文件 HTML · 零外部依赖 · 可离线复现</text>
+</svg>

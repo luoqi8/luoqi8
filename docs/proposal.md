@@ -225,6 +225,7 @@
 | `docs/proposal.md` | 本文件（立项申请书） |
 | `docs/goal-map.md` | 官方挑战目标逐句对齐（现状 / 缺口 / 补法 / 边界） |
 | `docs/arch.svg` / `docs/arch.png` | 架构图（矢量 + 位图，可直接插报名书/PPT） |
+| `docs/tech.svg` / `docs/tech.png` | 技术图（单页：数据流 / 四项核心机制 / 三案例实测 / 边界与口径） |
 | `docs/video.md` | 演示视频脚本（7 分镜，含预期画面） |
 | `app.py` / `run.py` / `dfmkit/` | 系统本体（检测台 / 命令行 / 引擎） |
 | `cases/case1~3` | 三个可运行案例（几何 + DRC + GTO + Gerber 包 + `expected.json`） |
