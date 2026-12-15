@@ -540,6 +540,29 @@ DRC 兜底，这个缺口等于"铜皮压线不报"。补法是两条规则：`p
 起步价，报告会明说"托底"）；细线/小孔按档加价（`×1.35 / ×1.8`）；区间取中点 ×0.7–1.6，
 因为同一块板不同数量、颜色、表面处理能差一倍。
 
+### 给 AI Agent 的接口：MCP 服务器 + Skill
+
+评审里点名的另一块短板是"没有面向 AI Agent 的标准接入层"。补法**不加依赖**：
+`dfmkit/mcp_server.py` 单文件实现 MCP 的 stdio 传输（一行一条 JSON-RPC 2.0），
+`agent/skills/dfm-audit/SKILL.md` 告诉 Agent 何时用、口径怎么转述。
+
+```bash
+python -m dfmkit.mcp_server          # 挂进 MCP 客户端：agent/mcp.example.json
+```
+
+| 工具 | 干什么 |
+|---|---|
+| `dfm_scan` | 检查 EDA 私有导出目录或 Gerber 包 → 计数 / 结论 / DRC 覆盖与盲区 / 发现列表（带实测、位置、改法） |
+| `dfm_recheck` | 拿上一份 `report.json` 做差集：已修 / 回归 / 仍有 / 无法判定 / 不可比 |
+| `dfm_repair_plan` | 白名单可自动改的候选 + 其余"为什么不改"（**只算不写**） |
+| `dfm_cost` | 成本粗估（区间、分解、拼板利用率、推高项），标"不是报价" |
+| `dfm_profiles` | 列出工艺档案 |
+
+两条刻意的边界：**没有写工程的工具**（写回是有状态、要护栏的操作，走 `run.py --fix` 的
+副本+快照+归因回滚，接口边界就是护栏本身）；**口径写进返回值**（`coverage.drc_blind`
+与 `drc_covered` 分列、`notes` 写明缺什么数据未查）。`tests/run_mcp.py` 十八项断言进 CI
+（握手、5 工具、两条数据链、复核 noop/不可比、修复计划、成本、四类错误路径、服务被打断后仍活）。
+
 ### 板子大了还跑得动吗
 
 几何检查里有焊盘×走线、焊盘×焊盘两类近平方级比较。给焊盘建 100 mil 均匀网格做邻域预筛
@@ -585,6 +608,25 @@ case3 是 4148 段 vs 折线形态的 229 段），耗时随之线性上升（1�
 **最后一条平方级的规则是 `npth_void_min`**：每个无铜孔都要扫全部走线和焊盘，是
 O(无铜孔 × 铜)，6×6 阵列（144 个无铜孔 / 3636 焊盘）时已经占掉约一半时间，明细在
 `docs/evidence.md` §7。
+
+**更大规模、多层与误报不变量**（同一脚本、同一轮实测；绝对值会随机器负载浮动，看量级与倍数）：
+
+| 阵列 / 底板 | 层 | 焊盘 | 线段 | 全程 |
+|---|---|---|---|---|
+| case3 4×4 | 2 | 1616 | 3664 | 0.64 s（全遍历 20.56 s，**32×**，判定一致） |
+| case3 6×6 | 2 | 3636 | 8244 | 2.51 s |
+| case3 8×8 | 2 | 6464 | 14656 | 7.21 s |
+| case3 4×4 | 4 | 1616 | 10992 | 0.78 s |
+| case3 6×6 | 4 | 3636 | 24732 | 3.30 s |
+| case3 8×8 | 4 | 6464 | 43968 | 9.57 s |
+| case2 4×4（94×94 mm 稀疏大板） | 4 | 3680 | 20880 | 0.21 s |
+| case2 6×6 | 4 | 8280 | 46980 | 0.52 s |
+
+（`--layers 4` 把同一批线段复制到内层：模拟多层板内层铜的规则负载；case2 板大、器件稀，
+网格邻域候选少，所以同样焊盘数反而更快。）**误报不变量**（`tests/run_scale.py` 进 CI）：
+把 case1 平铺 4×4（1616 焊盘、位号带副本后缀、间距 200 mil）后，fail/warn 的**规则集合
+与 9 项实测最小值必须与单板逐位相同**——规模上去了才冒出来的跨副本误判会被这条断言当场抓住；
+多层复制时 `inner_scope` 正常报 "2 个内层"、最细线宽不漂。
 
 ---
 
@@ -700,6 +742,7 @@ dfmkit/          核心包
   recheck.py     二次复核：两份报告做差集（已修 / 回归 / 仍有 / 无法判定），不重算
   repair.py      受限自动修复：白名单 5 类、补铜锁焊环、.epcb2 源码级写回、快照回滚与重放
   cost.py        成本粗估（面积+钻孔+工艺倍率+起步价，系数外置）+ 拼板利用率（纯 2D 阵列）
+  mcp_server.py  MCP 服务器（stdio JSON-RPC，零依赖）：dfm_scan/recheck/repair_plan/cost/profiles
   render.py      单文件 HTML 报告（俯视图 + 定位）
   uipage.py      检测台页面（内联 CSS/JS）
   gparse.py      RS-274X 子集解析（取丝印）
@@ -712,12 +755,14 @@ cases/           三个案例：几何 JSON + DRC JSON + GTO + Gerber 包 + expe
 tests/           回归测试（计数、规则级别、覆盖、盲区下限、出图完整性、防假阳性/防漂移断言、
                  层识别鲁棒性 run_naming.py、多层内层 run_inner.py、阻焊桥等价性 run_mask.py、
                  钢网与贴装 run_paste.py、铺铜对象化 run_pour.py、二次复核 run_recheck.py、
-                 受限自动修复 run_repair.py、成本与 2D 结构 run_cost.py）
+                 受限自动修复 run_repair.py、成本与 2D 结构 run_cost.py、铺铜间距 run_pour_gap.py、
+                 网络审计 run_net.py、规模与误报 run_scale.py、MCP 接入 run_mcp.py）
 tools/           EDA 侧数据导出（5 个 JS + export.py 驱动）+ bench.py 规模基准 + crosscheck.py 交叉验证
 docs/evidence.md 覆盖对照的证据链（实测数字、假阳性修复、配置对照）
 docs/goal-map.md 官方挑战目标逐句对齐（哪句做到了、哪句没有、怎么补）
 docs/proposal.md 立项申请书（可直接粘进报名表）+ docs/arch.svg 架构图
                  + docs/tech.svg/.png 技术图（单页：数据流 / 四项机制 / 实测 / 边界）
+agent/           给 AI Agent 的接入层：skills/dfm-audit/SKILL.md + mcp.example.json + README
 docs/video.md    演示视频脚本
 MODEL.md         运行期零模型依赖的说明
 ACCEPTANCE.md    赛事硬性要求逐条对照

@@ -47,8 +47,12 @@ def _shift(obj, dx, dy):
     return o
 
 
-def tile(base, k):
-    """把 data 复制成 k×k 阵列，间距留 200 mil 避免相邻副本贴在板边。"""
+def tile(base, k, layers=2):
+    """把 data 复制成 k×k 阵列，间距留 200 mil 避免相邻副本贴在板边。
+
+    layers > 2 时把同一批线段复制到内层（3..layers）：模拟多层板内层铜的规则负载
+    （内层线同样过线宽/铜到板边，内层口径走 inner_layers，不改任何判定路径）。
+    """
     if base is None:
         base = load_data(_CASE)
     w = base['out'][2] - base['out'][0]
@@ -62,6 +66,12 @@ def tile(base, k):
             pads += [_shift(p, dx, dy) for p in base['pads']]
             vias += [_shift(p, dx, dy) for p in base['vias']]
             lines += [_shift(p, dx, dy) for p in base['lines']]
+    if layers and layers > 2:
+        extra = []
+        for lay in range(3, layers + 1):
+            for (a, b, w, _l, net) in lines:      # 平铺后的全部线段（含各副本）
+                extra.append((a, b, w, lay, net))
+        lines = lines + extra
     d = dict(base)
     d['pads'], d['vias'], d['lines'] = pads, vias, lines
     # 外框覆盖整个阵列，让 edge_copper 的语义仍然成立
@@ -127,9 +137,14 @@ def main():
                     help='单独测阻焊桥（窗口收缩 vs 全组合），两条路的结果必须逐位相同')
     ap.add_argument('--gerber', action='store_true',
                     help='用 Gerber 通用入口的数据做基准（线段是原始短段，数量约 18 倍）')
+    ap.add_argument('--layers', type=int, default=2,
+                    help='把线段复制到内层模拟多层板（3=4 层，4=6 层…；默认 2 层）')
+    ap.add_argument('--case', default='case3',
+                    help='压测底板：case1（好板）/case2（94×94 大板）/case3（反例板，默认）')
     a = ap.parse_args()
     sizes = [int(s) for s in a.sizes.split(',') if s.strip()]
 
+    base_case = os.path.join(ROOT, 'cases', a.case, 'geometry')
     pmeta, caps = profiles.load('jlc-2l-1oz')
     base = None
     src = 'EDA 导出'
@@ -138,7 +153,10 @@ def main():
         gp = os.path.join(ROOT, 'cases', 'case3', 'gerber', 'Gerber.zip')
         base, _ = fromgerber.load_package(gp)
         src = 'Gerber 通用入口'
-    print('配置：%s   数据来源：%s   机器：%s' % (pmeta.get('name', 'jlc-2l-1oz'), src, sys.platform))
+    base = base or load_data(base_case)
+    lay_note = '；%d 层（内层复制）' % a.layers if a.layers > 2 else ''
+    print('配置：%s   数据来源：%s（%s%s）   机器：%s'
+          % (pmeta.get('name', 'jlc-2l-1oz'), src, a.case, lay_note, sys.platform))
     print()
     print('%-6s %7s %7s %9s %9s %8s %6s' % ('阵列', '焊盘', '线段', '全程(s)', '全遍历(s)', '加速比', '判定'))
     print('-' * 62)
@@ -146,7 +164,7 @@ def main():
     real_grid = dfm._PadGrid
     bad = 0
     for k in sizes:
-        d = tile(base, k)
+        d = tile(base, k, a.layers)
         t_fast, sig_fast = measure(d, caps)
         t_slow = None
         verdict = '-'

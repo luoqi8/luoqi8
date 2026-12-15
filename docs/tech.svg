@@ -162,6 +162,6 @@
 <text x="836" y="1114" font-size="11.8" fill="#1c2321">· 网络反推不成立就换判据（0 距离判据不需要网络名）；不猜、不假装知道</text>
 <text x="836" y="1134" font-size="11.8" fill="#1c2321">· 口径变化（换档案/换数据源/换板框）直接判「不可比」，不把换判据说成修好了</text>
 <line x1="40" y1="1196" x2="1560" y2="1196" stroke="#dfe3e0"/>
-<text x="40" y="1218" font-size="11.5" fill="#5b6472">证据链：docs/evidence.md §1–§16 · 回归 11 套 tests/ · 对照：proposal.md / goal-map.md / ACCEPTANCE.md</text>
+<text x="40" y="1218" font-size="11.5" fill="#5b6472">证据链 docs/evidence.md §1–§19 · 回归 14 套 tests/ · MCP：python -m dfmkit.mcp_server（5 个只读工具）</text>
 <text x="1560" y="1218" font-size="11.5" fill="#5b6472" text-anchor="end">单文件 HTML · 零外部依赖 · 可离线复现</text>
 </svg>

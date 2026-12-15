@@ -46,6 +46,10 @@ jobs:
         run: python tests/run_pour_gap.py
       - name: 网络依赖审计（24 条规则只有 pad_trace 用网络名 / weak_nets 只对 Gerber / 经铺铜接触并组）
         run: python tests/run_net.py
+      - name: 规模与误报不变量（4×4 平铺：规则集与 9 项实测值逐位=单板；多层复制口径正常）
+        run: python tests/run_scale.py
+      - name: MCP 接入层（stdio JSON-RPC：握手/5 工具/两条数据链/复核/修复计划/成本/错误路径）
+        run: python tests/run_mcp.py
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3

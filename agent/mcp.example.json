@@ -1,0 +1,10 @@
+{
+  "_comment": "把这段并入 WorkBuddy 的 ~/.workbuddy/mcp.json（或任何 MCP 客户端的 mcpServers）。cwd 换成 dfm-agent 仓库的绝对路径。",
+  "mcpServers": {
+    "dfm-agent": {
+      "command": "python",
+      "args": ["-m", "dfmkit.mcp_server"],
+      "cwd": "D:/path/to/dfm-agent"
+    }
+  }
+}

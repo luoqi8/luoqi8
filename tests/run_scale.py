@@ -1,0 +1,117 @@
+# -*- coding: utf-8 -*-
+"""规模与误报压测（CI 版）：平铺到 4×4 后，规则集与实测值必须与单板逐位一致。
+
+    python tests/run_scale.py
+
+为什么要这个不变量：规模一大，最怕的不是慢，而是**相邻副本之间的铜互相"看见"**——
+器件间距串门、焊盘到线边跨副本、边界规则把内层副本也当板边。这些都是"规模上去了
+才冒出来的假阳性"。平铺的 16 份完全相同、间隔 200 mil、位号带副本后缀：
+每一对副本之间的最近距离都远大于任何规则下限，所以**任何**一条规则的实测最小值
+都必须与单板一模一样——小了就是跨副本误判，多了/少了规则就是漏检或误报。
+
+（计时与对照全遍历见 `tools/bench.py`；这里只断言判定不变量，CI 里不压时间。）
+"""
+import copy, os, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from dfmkit import dfm, profiles
+from dfmkit.cli import load_data
+
+FAILS = []
+
+
+def ok(cond, msg):
+    if cond:
+        print('  ok  %s' % msg)
+    else:
+        FAILS.append(msg)
+        print('  FAIL  %s' % msg)
+
+
+def tile(base, k, layers=2, unique_refs=True):
+    """把一块板平铺 k×k（间距 200 mil）。位号加 @ixiy 后缀：副本是不同器件。"""
+    w = base['out'][2] - base['out'][0]
+    h = base['out'][3] - base['out'][1]
+    gap = 200.0
+    pads, vias, lines = [], [], []
+    for ix in range(k):
+        for iy in range(k):
+            dx, dy = ix * (w + gap), iy * (h + gap)
+            for p in base['pads']:
+                o = copy.deepcopy(p)
+                o['x'] += dx
+                o['y'] += dy
+                if o.get('d') and unique_refs:
+                    o['d'] = '%s@%d%d' % (o['d'], ix, iy)
+                pads.append(o)
+            for v in base['vias']:
+                o = copy.deepcopy(v)
+                o['x'] += dx
+                o['y'] += dy
+                vias.append(o)
+            for l in base['lines']:
+                a, b = l[0], l[1]
+                lines.append(((a[0] + dx, a[1] + dy), (b[0] + dx, b[1] + dy)) + tuple(l[2:]))
+    if layers > 2:
+        extra = []
+        for lay in range(3, layers + 1):
+            for (a, b, ww, _l, net) in lines:
+                extra.append((a, b, ww, lay, net))
+        lines = lines + extra
+    d = dict(base)
+    d['pads'], d['vias'], d['lines'] = pads, vias, lines
+    d['out'] = (0.0, 0.0, k * w + (k - 1) * gap, k * h + (k - 1) * gap)
+    d['outline'] = [{'polygon': [0, 0, 'L', 0, d['out'][3], d['out'][2], d['out'][3],
+                                 d['out'][2], 0, 0, 0]}]
+    return d
+
+
+def _hot(F):
+    """fail/warn 规则 → 实测值（没有实测的记 None）。"""
+    return {f.rule_id: (None if f.measured is None else round(f.measured, 6))
+            for f in F if f.severity in ('fail', 'warn')}
+
+
+def main():
+    caps = profiles.load('jlc-2l-1oz')[1]
+    base = load_data(os.path.join(ROOT, 'cases', 'case1', 'geometry'))
+    s1 = _hot(dfm.run(base, caps))
+    ok(len(s1) == 9, 'case1 单板（不传丝印）：%d 条 fail/warn 规则' % len(s1))
+
+    print('== 平铺 4×4（1616 焊盘）：规则集与实测值必须与单板逐位一致')
+    big = tile(base, 4)
+    ok(len(big['pads']) == 1616, '4×4 → 1616 焊盘（101×16）')
+    s4 = _hot(dfm.run(big, caps))
+    ok(set(s4) == set(s1),
+       '规则集不变（没有新规则在规模上冒出来）：多 %s / 少 %s'
+       % (sorted(set(s4) - set(s1)), sorted(set(s1) - set(s4))))
+    diff = {r: (s1[r], s4[r]) for r in s1 if r in s4 and s1[r] != s4[r]}
+    ok(not diff, '九条规则的实测最小值与单板完全相同（逐位）；不一致：%s' % diff)
+
+    print('== 多层：2×2 + 内层复制（4 层）不报错，内层口径正常')
+    b3 = load_data(os.path.join(ROOT, 'cases', 'case3', 'geometry'))
+    d4 = tile(b3, 2, layers=4)
+    F4 = dfm.run(d4, caps)
+    sc = [f for f in F4 if f.rule_id == 'inner_scope']
+    ok(sc and '2 个内层' in sc[0].detail, 'inner_scope 报出 2 个内层：%s'
+       % (sc[0].detail[:40] if sc else '-'))
+    ok(len(dfm.inner_layers(d4)) == 2, 'inner_layers 识别 layers 3/4')
+    # 内层只是复制，线宽结论不变（最细仍 3 mil）
+    tw = [f for f in F4 if f.rule_id == 'trace_width']
+    ok(tw and abs(tw[0].measured - 0.0762) < 1e-6, '内层复制后最细线宽仍 0.076 mm（不漂）')
+
+    print()
+    if FAILS:
+        print('规模/误报：FAIL %d 项' % len(FAILS))
+        for m in FAILS:
+            print('  - %s' % m)
+        return 1
+    print('规模/误报：全部通过')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

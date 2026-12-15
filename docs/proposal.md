@@ -189,6 +189,8 @@
 | M6 受限自动修复 | 白名单 5 类只加大 + 同图元补铜锁焊环；`.epcb2` 源码级写回**工程副本**（原工程不动、`.dfmbak` 快照可逐字节回滚）；`run.py --fix` 全自动闭环：重铺铜 → 复核 → 判回归按图元 id 归因 → 快照重放只撤被否的规则 → 再验一轮；其余类逐条写明不改理由 | `dfmkit/repair.py`、`tools/repour.js`、`tests/run_repair.py`、`docs/evidence.md` §14 |
 | M7 成本与 2D 结构 | 成本粗估（面积+钻孔+工艺倍率+层数分档起步价，系数外置 `jlc-cost`；拼板利用率按 2D 规则阵列）+ 2D 结构（本体重叠、安装孔让位）；明标"不是报价"、3D 与报价明说不做 | `dfmkit/cost.py`、`tests/run_cost.py`、`docs/evidence.md` §15 |
 | M8 铺铜间距 | `pour_trace` / `pour_pad` / `pour_pour`：不反推网络（0=同网汇流不计，相接/嵌套=同一块铜，0<d<下限=异网不足），边索引两层（网格+水平带）+ 四倍扩张，网格版与逐边全遍历逐位等价 | `tests/run_pour_gap.py`、`docs/evidence.md` §16 |
+| M9 大规模压测 | 8×8/4 层 6464 焊盘 9.57 s、case2 6×6 8280 焊盘 0.52 s；4×4 平铺不变性（规则集+9 项实测逐位=单板） | `tools/bench.py --layers/--case`、`tests/run_scale.py`、`docs/evidence.md` §18 |
+| M10 Agent 接入 | `dfmkit/mcp_server.py`（stdio JSON-RPC，5 只读工具，无写工程工具）+ `agent/skills/dfm-audit/SKILL.md` | `tests/run_mcp.py`、`agent/mcp.example.json`、`docs/evidence.md` §19 |
 
 当前实测（`python tests/run_cases.py`）：
 
@@ -226,6 +228,7 @@
 | `docs/goal-map.md` | 官方挑战目标逐句对齐（现状 / 缺口 / 补法 / 边界） |
 | `docs/arch.svg` / `docs/arch.png` | 架构图（矢量 + 位图，可直接插报名书/PPT） |
 | `docs/tech.svg` / `docs/tech.png` | 技术图（单页：数据流 / 四项核心机制 / 三案例实测 / 边界与口径） |
+| `dfmkit/mcp_server.py` + `agent/` | AI Agent 接入：MCP 服务器（5 个只读工具）+ Skill + 配置样例 |
 | `docs/video.md` | 演示视频脚本（7 分镜，含预期画面） |
 | `app.py` / `run.py` / `dfmkit/` | 系统本体（检测台 / 命令行 / 引擎） |
 | `cases/case1~3` | 三个可运行案例（几何 + DRC + GTO + Gerber 包 + `expected.json`） |
