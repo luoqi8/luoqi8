@@ -182,6 +182,15 @@ def main():
     except RuntimeError as e:
         ok('DEEPSEEK_API_KEY' in str(e), '缺 key 报错点名环境变量：%s' % str(e)[:50])
     ok(llm_agent.api_key_for(vendors['ollama']) == '', 'ollama 本地模型允许无 key')
+    os.environ['DFM_MODEL_DEEPSEEK'] = 'deepseek-reasoner'
+    os.environ['DFM_BASE_URL_DEEPSEEK'] = 'https://proxy.example/v1'
+    os.environ['DFM_KEY_DEEPSEEK'] = 'sk-env'
+    c2 = llm_agent.resolve_vendor('deepseek')
+    ok(c2['model'] == 'deepseek-reasoner' and c2['base_url'] == 'https://proxy.example/v1',
+       'DFM_MODEL_/DFM_BASE_URL_ 可单独覆盖该厂商（不改 providers.json）')
+    ok(llm_agent.api_key_for(c2) == 'sk-env', 'DFM_KEY_<ID> 可单独给某家 key')
+    for k in ('DFM_MODEL_DEEPSEEK', 'DFM_BASE_URL_DEEPSEEK', 'DFM_KEY_DEEPSEEK'):
+        os.environ.pop(k, None)
     try:
         llm_agent.resolve_vendor('no_such_vendor')
         ok(False, '未知厂商应报错')

@@ -49,6 +49,10 @@ DEEPSEEK_API_KEY=sk-... python agent/llm_agent.py --vendor deepseek \
 python agent/verify_vendors.py        # 有 key 的逐家实测 → 覆写 agent/VERIFY.md
 ```
 
+模型名/端点退役时可以只覆盖一家（不改 `providers.json`）：
+`DFM_MODEL_<ID>`（如 `DFM_MODEL_ANTHROPIC=claude-sonnet-4-5` 或 `DFM_MODEL_DEEPSEEK=deepseek-chat`）、
+`DFM_BASE_URL_<ID>`（走代理/网关）、`DFM_KEY_<ID>`（单独给某家 key）。
+
 **验证记录**（表单写"以提交作品时的验证记录为准"）：
 - 协议层（CI 必跑）：`tests/run_agent_vendors.py` 本地 mock 三家协议的真实回包形状，同一任务
   「模型调 `dfm_scan` → MCP 真跑 case3 → 工具结果回传 → 模型引用数字」两轮闭环，13 家预设全过；

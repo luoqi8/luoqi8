@@ -53,14 +53,24 @@ def resolve_vendor(name, vendors=None):
         raise KeyError('未知厂商 %s（可用：%s）' % (name, ', '.join(vendors)))
     cfg = dict(vendors[name])
     cfg['id'] = name
+    # 每家可单独覆盖（不用改 providers.json）：模型退役/改名或走代理时只设一个环境变量
+    #   DFM_MODEL_<ID>=claude-sonnet-4-5   DFM_BASE_URL_<ID>=https://…   DFM_KEY_<ID>=sk-…
+    up = name.upper().replace('-', '_')
+    for field, env in (('model', 'DFM_MODEL_' + up), ('base_url', 'DFM_BASE_URL_' + up)):
+        if os.environ.get(env):
+            cfg[field] = os.environ[env]
     return cfg
 
 
 def api_key_for(cfg, override=None):
-    key = override or os.environ.get(cfg.get('api_key_env') or '', '') or os.environ.get('DFM_LLM_API_KEY', '')
+    up = (cfg.get('id') or '').upper().replace('-', '_')
+    key = override or os.environ.get(cfg.get('api_key_env') or '', '')
+    if not key and up:
+        key = os.environ.get('DFM_KEY_' + up, '')
+    key = key or os.environ.get('DFM_LLM_API_KEY', '')
     if not key and not cfg.get('key_optional'):
-        raise RuntimeError('缺少 API key：请设环境变量 %s（或 --api-key / DFM_LLM_API_KEY）'
-                           % (cfg.get('api_key_env') or 'DFM_LLM_API_KEY'))
+        envs = [x for x in (cfg.get('api_key_env'), ('DFM_KEY_' + up) if up else '', 'DFM_LLM_API_KEY') if x]
+        raise RuntimeError('缺少 API key：请设环境变量 %s（或 --api-key）' % ' / '.join(envs))
     return key
 
 
