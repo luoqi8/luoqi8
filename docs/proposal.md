@@ -229,7 +229,7 @@
 | `docs/goal-map.md` | 官方挑战目标逐句对齐（现状 / 缺口 / 补法 / 边界） |
 | `docs/arch.svg` / `docs/arch.png` | 架构图（矢量 + 位图，可直接插报名书/PPT） |
 | `docs/tech.svg` / `docs/tech.png` | 技术图（单页：数据流 / 四项核心机制 / 实测 / 边界与口径） |
-| `dfmkit/mcp_server.py` + `agent/` | AI Agent 接入：MCP 服务器（5 个只读工具）+ Skill + 配置样例 |
+| `dfmkit/mcp_server.py` + `agent/` | AI Agent 接入：MCP 服务器（5 个只读工具）+ Skill + 多模型厂商驱动（13 家/3 协议族）+ 同一任务验证记录 `agent/VERIFY.md` |
 | `docs/video.md` | 演示视频脚本（7 分镜，含预期画面） |
 | `app.py` / `run.py` / `dfmkit/` | 系统本体（检测台 / 命令行 / 引擎） |
 | `cases/case1~4` | 四个可运行案例（case4 为 4 层合成板，生成器 `tools/make_case4.py`；含几何 + DRC + `expected.json`） |

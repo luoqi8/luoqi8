@@ -7,6 +7,10 @@
 | `dfmkit/mcp_server.py` | MCP 服务器（stdio JSON-RPC 2.0）：`python -m dfmkit.mcp_server`。5 个只读工具：`dfm_scan` / `dfm_recheck` / `dfm_repair_plan` / `dfm_cost` / `dfm_profiles` |
 | `skills/dfm-audit/SKILL.md` | WorkBuddy Skill：告诉 Agent **何时**用、**怎么**转述口径（盲区 ≠ DRC 漏错、成本不是报价、缺数据是"未查"、MCP 只读） |
 | `mcp.example.json` | 挂进 MCP 客户端的配置样例（WorkBuddy 并入 `~/.workbuddy/mcp.json` 的 `mcpServers`） |
+| `providers.json` | 多模型厂商预设：3 家协议族、13 家厂商（含表单 10 家），key 走环境变量 |
+| `llm_agent.py` | 零依赖 Agent 驱动样例（urllib）：任意厂商 → 5 个 MCP 只读工具，换厂商只换配置 |
+| `verify_vendors.py` | 同一任务的**多厂商实测记录器** → 生成 `VERIFY.md`（无 key 如实写 SKIP） |
+| `VERIFY.md` | 验证记录（当前无 key：13 家全 SKIP + 协议层仿真结论；填 key 后复跑覆盖） |
 
 ## 挂上（WorkBuddy）
 
@@ -25,6 +29,31 @@
 
 然后在连接器管理页对新建的服务器点「信任」。Skill：把 `skills/dfm-audit/` 拷到
 `~/.workbuddy/skills/dfm-audit/`（或项目内 `.workbuddy/skills/`）。
+
+## 多模型厂商（报名表「计划接入的全球模型厂商」）
+
+同一套 MCP 工具 / Skill 不绑模型：**3 个协议族**（`openai` 兼容 / `anthropic` messages /
+`gemini` generateContent）覆盖 13 家预设，表单最多 10 家可直接填：
+
+| 协议族 | 厂商（表单用名） | id |
+|---|---|---|
+| openai 兼容 | OpenAI、DeepSeek（深度求索）、阿里巴巴通义千问（Qwen）、月之暗面 Kimi（Moonshot AI）、智谱 AI（GLM）、字节跳动豆包（Doubao）、xAI（Grok）、Mistral AI | `openai` `deepseek` `qwen` `kimi` `glm` `doubao` `xai` `mistral` |
+| anthropic | Anthropic（Claude） | `anthropic` |
+| gemini | Google（Gemini） | `gemini` |
+| 网关/本地 | OpenRouter、硅基流动、Ollama | `openrouter` `siliconflow` `ollama` |
+
+```bash
+python agent/llm_agent.py --list-vendors
+DEEPSEEK_API_KEY=sk-... python agent/llm_agent.py --vendor deepseek \
+    --ask "检查 cases/case3 这块板能不能直接下单" --show-tools
+python agent/verify_vendors.py        # 有 key 的逐家实测 → 覆写 agent/VERIFY.md
+```
+
+**验证记录**（表单写"以提交作品时的验证记录为准"）：
+- 协议层（CI 必跑）：`tests/run_agent_vendors.py` 本地 mock 三家协议的真实回包形状，同一任务
+  「模型调 `dfm_scan` → MCP 真跑 case3 → 工具结果回传 → 模型引用数字」两轮闭环，13 家预设全过；
+- 真实 API：`python agent/verify_vendors.py` 按环境变量里有的 key 逐家实测并写 `VERIFY.md`；
+  判定只看工具结果指纹（`"fail": 8 / "warn": 4 / "drc_blind": 9`），没 key 记 SKIP、不写成通过。
 
 ## 边界
 

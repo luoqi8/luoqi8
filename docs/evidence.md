@@ -1187,6 +1187,33 @@ EDA 与 Gerber 两条链（case3 FAIL 8/4、盲区 9；case1 Gerber FAIL 2 且�
 复核（同几何无增无减；换板框判不可比）、修复计划（2 候选 / 8 拒绝 / 只读提示）、
 成本（¥6–13、15 片 81%）、档案 3 份、四类错误路径、被坏 JSON 打断后服务仍可用。
 
+### 19.1 多模型厂商：表单要"以验证记录为准"，就把记录做成可复跑的
+
+报名表有一栏"**计划接入的全球模型厂商**（最多 10 家）"，且评分写明"**以提交作品时的
+验证记录为准**"。所以不是报名字，是把"同一任务、逐家跑通、逐条留痕"落进仓库：
+
+- `agent/providers.json`：**13 家 / 3 个协议族**。`openai` 兼容（POST `{base}/chat/completions`）：
+  OpenAI、DeepSeek、通义千问（DashScope 兼容模式）、Kimi（Moonshot）、智谱 GLM、豆包（火山方舟）、
+  xAI Grok、Mistral、OpenRouter、硅基流动、Ollama 本地；原生 `anthropic`
+  （`POST /v1/messages`，`x-api-key` + `anthropic-version`）；原生 `gemini`
+  （`POST /models/{m}:generateContent?key=`）。key 只走环境变量；豆包注明模型位填方舟 endpoint id。
+- `agent/llm_agent.py`：零依赖（urllib）Agent 循环。工具**不写死**——每次从 MCP `tools/list`
+  取 5 个只读工具与 `inputSchema`，按三家协议各自格式转（function / input_schema /
+  functionDeclarations），模型发起 tool call 后回 `dfmkit.mcp_server` 真执行，结果原样回传。
+  与"DFM 运行期零模型依赖"不矛盾：内核与 MCP 确定性、零模型；这只是"谁来当大脑"的适配层。
+- **协议层仿真（CI 必跑）`tests/run_agent_vendors.py`**：本地 HTTP mock 三家协议的**真实回包
+  形状**，同一句话「检查 cases/case3 能不能下单」走两轮闭环（模型要 `dfm_scan` → MCP 真跑
+  case3 → 工具结果回传 → 模型引用数字）；断言 5 工具定义格式、鉴权头/位置、两轮消息形态
+  （`tool_call_id` / `tool_result` / `functionResponse`）、工具结果命中
+  `"fail": 8`、`"warn": 4`、`"drc_blind": 9`；13 家预设逐家跑（11 家 openai 兼容同一条适配）。
+- **真实 API 记录器 `agent/verify_vendors.py`**：读环境变量里有的 key，逐家跑同一任务，
+  写 `agent/VERIFY.md`（判定只看工具结果指纹，不看模型措辞；没 key 记 **SKIP**，不写成通过；
+  Ollama 需 `DFM_VERIFY_LOCAL=1` 才发起连接）。当前仓库提交的 `VERIFY.md` 如实是 13 家 SKIP
+  + 协议层仿真结论——填上哪家的 key 复跑，哪家就有真实 PASS 记录。
+
+（可填进表单的 10 家：OpenAI、Anthropic、Google Gemini、DeepSeek、通义千问 Qwen、Kimi、
+智谱 GLM、豆包、xAI Grok、Mistral AI。）
+
 ---
 
 ## 20. 这些证据**不能**证明什么

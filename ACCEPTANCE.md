@@ -62,6 +62,7 @@
 | 同层铺铜×铺铜按接触反推 | `tests/run_pour_gap.py`：两块同层方块 + 相接/嵌套/跨层 | 间隙 2 mil → FAIL、190 mil → INFO；相接/嵌套 → 同一块铜不计；跨层不查；索引版与 `poly_poly_dist` 60 组一致；**case1 21 对最小 0.968 mm** | ✅ |
 | 规模更大也能跑：多层/大板/误报不变量 | `tools/bench.py --layers 4` + `tests/run_scale.py` | 8×8 4 层 6464 焊盘/43968 段 9.57 s；case2 6×6 4 层 8280 焊盘 0.52 s；4×4 全遍历对照 32×；**case4 4×4 从 3.88 s（63.7×）修到 1.05 s（焊盘 16×）；带位号（4096 器件）从 12.9 s 修到 1.34 s（21.7×）**——`_SegGrid` 邻域 + 过孔 x 排序剪枝 + `comp_gap/comp_overlap/tht_smd_gap` x 开窗扫描，9+7 组数据与优化前逐位相同；平铺 4×4 后规则集合与实测值与单板**逐位相同**（跨副本误报不了） | ✅ |
 | 面向 AI Agent 的标准接入（MCP + Skill） | `python -m dfmkit.mcp_server` + `tests/run_mcp.py` | stdio JSON-RPC：initialize/tools/list/tools/call；5 个只读工具；EDA 与 Gerber 两条链；复核 noop/不可比；修复计划只算不写；四类错误路径；18 项断言进 CI | ✅ |
+| 多模型厂商兼容（同一任务实测记录） | `agent/providers.json` + `llm_agent.py` + `verify_vendors.py` + `tests/run_agent_vendors.py` | 13 家预设 / 3 协议族（openai 兼容 11、anthropic、gemini）；本地 mock 三家协议真实回包形状，同一任务两轮闭环（dfm_scan 命中 FAIL 8 / WARN 4 / drc_blind 9）13 家全过；真实 API 记录器按 key 逐家写 `agent/VERIFY.md`（无 key 如实 SKIP） | ✅ |
 | 索引不改变结论 | 同上：200 条随机线段 + 600 个随机点 | 网格版 `seg_gap`/`contains` 与逐边全遍历/`poly_contains` 逐位相同（含多边形缺口）；case1 全量规则 0.62 s（全遍历 7 s 量级） | ✅ |
 | 成本粗估有刻度、标口径 | `tests/run_cost.py`：手算拼板 + 单调性 + 托底 | 41.9×34.3 在 200×150 面板 15 片/81%（与手算一致）；四层 ¥30 > 双层 ¥8；小孔钻孔 ×1.8、3mil 细线板费 ×1.35；小板明说"起步价托底"；报告四处（text/md/json/html）都标"不是报价" | ✅ |
 

@@ -1,0 +1,95 @@
+{
+  "_comment": "多模型厂商预设：同一套 MCP 工具 / Skill，任意一家都能驱动。key 一律走环境变量，不落盘。api=协议族（openai 兼容 / anthropic messages / gemini generateContent）。base_url 与模型名为各厂商公开的 OpenAI 兼容或原生入口，可用 --base-url / --model 覆盖（自建网关、代理同理）。",
+  "openai": {
+    "api": "openai",
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-4o-mini",
+    "api_key_env": "OPENAI_API_KEY",
+    "_note": "OpenAI"
+  },
+  "anthropic": {
+    "api": "anthropic",
+    "base_url": "https://api.anthropic.com",
+    "model": "claude-3-5-sonnet-latest",
+    "api_key_env": "ANTHROPIC_API_KEY",
+    "_note": "Anthropic Claude（原生 messages 协议）"
+  },
+  "gemini": {
+    "api": "gemini",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta",
+    "model": "gemini-1.5-flash",
+    "api_key_env": "GEMINI_API_KEY",
+    "_note": "Google Gemini（generateContent，key 走 query）"
+  },
+  "deepseek": {
+    "api": "openai",
+    "base_url": "https://api.deepseek.com/v1",
+    "model": "deepseek-chat",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "_note": "DeepSeek 深度求索"
+  },
+  "qwen": {
+    "api": "openai",
+    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model": "qwen-plus",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "_note": "阿里云通义千问（百炼兼容模式）"
+  },
+  "kimi": {
+    "api": "openai",
+    "base_url": "https://api.moonshot.cn/v1",
+    "model": "moonshot-v1-8k",
+    "api_key_env": "MOONSHOT_API_KEY",
+    "_note": "月之暗面 Kimi"
+  },
+  "glm": {
+    "api": "openai",
+    "base_url": "https://open.bigmodel.cn/api/paas/v4",
+    "model": "glm-4-flash",
+    "api_key_env": "ZHIPU_API_KEY",
+    "_note": "智谱 GLM"
+  },
+  "doubao": {
+    "api": "openai",
+    "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+    "model": "ep-请填火山方舟接入点ID",
+    "api_key_env": "ARK_API_KEY",
+    "_note": "火山引擎豆包（模型处填方舟 endpoint id，不是模型名）"
+  },
+  "xai": {
+    "api": "openai",
+    "base_url": "https://api.x.ai/v1",
+    "model": "grok-2-latest",
+    "api_key_env": "XAI_API_KEY",
+    "_note": "xAI Grok"
+  },
+  "mistral": {
+    "api": "openai",
+    "base_url": "https://api.mistral.ai/v1",
+    "model": "mistral-small-latest",
+    "api_key_env": "MISTRAL_API_KEY",
+    "_note": "Mistral AI"
+  },
+  "siliconflow": {
+    "api": "openai",
+    "base_url": "https://api.siliconflow.cn/v1",
+    "model": "Qwen/Qwen2.5-72B-Instruct",
+    "api_key_env": "SILICONFLOW_API_KEY",
+    "_note": "硅基流动（托管多家开源模型）"
+  },
+  "openrouter": {
+    "api": "openai",
+    "base_url": "https://openrouter.ai/api/v1",
+    "model": "deepseek/deepseek-chat",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "_note": "OpenRouter（一个 key 调多家）"
+  },
+  "ollama": {
+    "api": "openai",
+    "base_url": "http://localhost:11434/v1",
+    "model": "qwen2.5:7b",
+    "api_key_env": "",
+    "key_optional": true,
+    "_note": "本地 Ollama（无需 key）"
+  }
+}

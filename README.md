@@ -564,6 +564,14 @@ python -m dfmkit.mcp_server          # 挂进 MCP 客户端：agent/mcp.example.
 与 `drc_covered` 分列、`notes` 写明缺什么数据未查）。`tests/run_mcp.py` 十八项断言进 CI
 （握手、5 工具、两条数据链、复核 noop/不可比、修复计划、成本、四类错误路径、服务被打断后仍活）。
 
+**多模型厂商**：`agent/providers.json`（13 家预设、3 个协议族：openai 兼容 / anthropic / gemini）
++ `agent/llm_agent.py`（零依赖，urllib；换厂商只换配置）+ `agent/verify_vendors.py`（同一任务
+「模型调 dfm_scan → MCP 真跑 case3 → 引用 `FAIL 8/WARN 4/盲区 9`」逐家实测写 `agent/VERIFY.md`）。
+表单可填的 10 家：OpenAI、Anthropic、Google Gemini、DeepSeek、通义千问(Qwen)、Kimi、GLM、
+豆包、xAI Grok、Mistral；另有 OpenRouter / 硅基流动 / Ollama 本地。`tests/run_agent_vendors.py`
+本地 mock 三家协议的真实回包形状、13 家全部跑通两轮闭环（CI 必跑）——**这与"DFM 运行期零模型
+依赖"不矛盾**：内核与 MCP 只读、确定性；这里只是"谁来当大脑"的可选适配层。
+
 ### 板子大了还跑得动吗
 
 几何检查里有焊盘×走线、焊盘×焊盘两类近平方级比较。给焊盘建 100 mil 均匀网格做邻域预筛
@@ -775,13 +783,15 @@ tests/           回归测试（计数、规则级别、覆盖、盲区下限、
                  层识别鲁棒性 run_naming.py、多层内层 run_inner.py、阻焊桥等价性 run_mask.py、
                  钢网与贴装 run_paste.py、铺铜对象化 run_pour.py、二次复核 run_recheck.py、
                  受限自动修复 run_repair.py、成本与 2D 结构 run_cost.py、铺铜间距 run_pour_gap.py、
-                 网络审计 run_net.py、规模与误报 run_scale.py、MCP 接入 run_mcp.py）
+                 网络审计 run_net.py、规模与误报 run_scale.py、MCP 接入 run_mcp.py、
+                 多模型厂商驱动 run_agent_vendors.py）
 tools/           EDA 侧数据导出（5 个 JS + export.py 驱动）+ bench.py 规模基准 + crosscheck.py 交叉验证
 docs/evidence.md 覆盖对照的证据链（实测数字、假阳性修复、配置对照）
 docs/goal-map.md 官方挑战目标逐句对齐（哪句做到了、哪句没有、怎么补）
 docs/proposal.md 立项申请书（可直接粘进报名表）+ docs/arch.svg 架构图
                  + docs/tech.svg/.png 技术图（单页：数据流 / 四项机制 / 实测 / 边界）
-agent/           给 AI Agent 的接入层：skills/dfm-audit/SKILL.md + mcp.example.json + README
+agent/           给 AI Agent 的接入层：skills/dfm-audit/SKILL.md + mcp.example.json + providers.json
+                 + llm_agent.py（3 协议族/13 厂商）+ verify_vendors.py + VERIFY.md + README
 docs/video.md    演示视频脚本
 MODEL.md         运行期零模型依赖的说明
 ACCEPTANCE.md    赛事硬性要求逐条对照

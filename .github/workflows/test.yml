@@ -50,6 +50,8 @@ jobs:
         run: python tests/run_scale.py
       - name: MCP 接入层（stdio JSON-RPC：握手/5 工具/两条数据链/复核/修复计划/成本/错误路径）
         run: python tests/run_mcp.py
+      - name: 多模型厂商驱动（3 协议族 mock：tools 定义/鉴权头/同一任务工具指纹/13 家预设/错误路径）
+        run: python tests/run_agent_vendors.py
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3
