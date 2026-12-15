@@ -126,6 +126,20 @@ def main():
        'case4 4×4 两条规则实测最小值与单板逐位相同（孔/走线/铜口径没漂）：%s'
        % {r: (s1c[r], s4c.get(r)) for r in s1c if s1c[r] != s4c.get(r)})
 
+    print('== case4 带位号 4×4（4096 器件）：器件对扫描后规则集与实测仍逐位=单板')
+    # 锁住 comp_gap / comp_overlap / tht_smd_gap 的 x 开窗扫描：并列取对、where 方向、
+    # 三处剪枝边界都不能把最差那对换掉。此前同类带位号 4×4 要 12.9 s（O(C²)），现 ~1.3 s。
+    s1r = _hot(dfm.run(tile(base4, 1, unique_refs=True), caps4))
+    ok(len(s1r) == 7, 'case4 带位号单板：%d 条 fail/warn 规则' % len(s1r))
+    bigr = tile(base4, 4, unique_refs=True)
+    ok(len(dfm._comps(bigr['pads'])) == 4096, '4×4 带位号 → 4096 个器件（256×16）')
+    s4r = _hot(dfm.run(bigr, caps4))
+    ok(set(s4r) == set(s1r), '带位号 4×4 规则集不变（多 %s / 少 %s）'
+       % (sorted(set(s4r) - set(s1r)), sorted(set(s1r) - set(s4r))))
+    ok(all(s1r[r] == s4r.get(r) for r in s1r),
+       '带位号 4×4 七条规则实测值与单板逐位相同：%s'
+       % {r: (s1r[r], s4r.get(r)) for r in s1r if s1r[r] != s4r.get(r)})
+
     print('== 多层：2×2 + 内层复制（4 层）不报错，内层口径正常')
     b3 = load_data(os.path.join(ROOT, 'cases', 'case3', 'geometry'))
     d4 = tile(b3, 2, layers=4)

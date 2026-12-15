@@ -1250,17 +1250,37 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         # 只看绝对值会挑错对象，把 IC 那对藏在 info 里。
         worst = (-1e9, None, None, 0.0, 0.0)   # −赤字, 器件a, 器件b, 该对界限, 间距
         cnt = {'res': 0, 'ic': 0}
-        for i in range(len(comps)):
-            for j in range(i + 1, len(comps)):
-                a, b = comps[i], comps[j]
-                is_ic = max(a['n'], b['n']) >= gi
+        # O(C²) → 按 x0 排序开窗：后面器件的 x0 只会更大，x 间距 dx 单调增。
+        # 判 worst 的键是 (赤字, -间距)，赤字 = 界限 − 间距 ≤ 最大界限 − dx；
+        # dx 超过 最大界限 + max(0, −当前最优赤字) 时，既不可能 d<界限（计数），
+        # 也不可能让 (赤字, -间距) 更大 —— 后面的更远，可以 break。
+        # 并列时原实现按 comps 序 (i,j) 字典序严格 >（相等不换），这里把 (i,j) 带进 key。
+        gmax = max(smt['comp_gap_ic'], smt['comp_gap_min'])
+        gord = sorted(range(len(comps)), key=lambda i: (comps[i]['x0'], i))
+        gp = None
+        for ii in range(len(gord)):
+            i = gord[ii]
+            a = comps[i]
+            ax1 = a['x1']
+            for jj in range(ii + 1, len(gord)):
+                j = gord[jj]
+                b = comps[j]
+                dx = (b['x0'] - ax1) * geom.MIL
+                if dx > gmax + max(0.0, -worst[0]):
+                    break
+                is_ic = (a['n'] if a['n'] >= b['n'] else b['n']) >= gi
                 lim = smt['comp_gap_ic'] if is_ic else smt['comp_gap_min']
                 d = _mm(_box_gap(a, b))
                 if d < lim:
                     cnt['ic' if is_ic else 'res'] += 1
                 deficit = lim - d
-                if (deficit, -d) > (worst[0], -worst[4]):
-                    worst = (deficit, a, b, lim, d)
+                pair = (i, j) if i < j else (j, i)
+                if ((deficit, -d) > (worst[0], -worst[4])
+                        or ((deficit, -d) == (worst[0], -worst[4])
+                            and gp is not None and pair < gp)):
+                    # where 的 "a ↔ b" 按原 comps 序（索引小者在前），不按 x 扫描序
+                    worst = (deficit, a, b, lim, d) if i < j else (deficit, b, a, lim, d)
+                    gp = pair
         if worst[1] is not None:
             deficit, a, b, lim, d = worst
             is_ic = lim == smt['comp_gap_ic']
@@ -1335,20 +1355,55 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         # 这条**只报 warn 不报 fail**：混装板走手工焊/选择性焊是常规做法，
         # 判 fail 等于把每一块混装板都标红，反而没人看。
         wg = None
-        for a in comps:
-            if not a['tht']:
-                continue
-            for b in comps:
-                if b is a or b['tht']:
+        wkey = None
+        # 原来 O(插件器件 × 贴片器件 × 插件脚)：case2 系 64 器件里 51 个插件，
+        # 4×4 的 case4 是 3264×832×3.3 ≈ 900 万对，且每个组合重复 pad_dims(hp)。
+        # 改：① 每个插件脚的包围盒只算一次；② 贴片器件按 x0 排序，按当前最优
+        # 距离剪枝（右扫用 b.x0 − hb.x1 作下界，左扫用前缀最大 x1 作下界）。
+        # 并列时原实现按 (a 序, b 序, 脚序) 严格 <（相等不换），这里显式带进 key。
+        smd = [(i, c) for i, c in enumerate(comps) if not c['tht']]
+        if smd:
+            smd.sort(key=lambda t: (t[1]['x0'], t[0]))
+            sx = [c['x0'] for _, c in smd]
+            spmax = []
+            _mx = -1e18
+            for _, c in smd:
+                _mx = c['x1'] if c['x1'] > _mx else _mx
+                spmax.append(_mx)
+            import bisect
+            for ai, a in enumerate(comps):
+                if not a['tht'] or not a['holes']:
                     continue
-                for hp in a['holes']:
+                holes = []
+                for hi, hp in enumerate(a['holes']):
                     hw, hh = geom.pad_dims(hp)
                     hb = {'x0': hp['x'] - hw / 2.0, 'y0': hp['y'] - hh / 2.0,
                           'x1': hp['x'] + hw / 2.0, 'y1': hp['y'] + hh / 2.0}
-                    d = _mm(_box_gap(hb, b))
-                    if wg is None or d < wg[0]:
-                        wg = (d, _ref(hp), b['d'], hp['x'], hp['y'],
-                              (b['x0'] + b['x1']) / 2.0, (b['y0'] + b['y1']) / 2.0)
+                    holes.append((hi, hp, hb))
+                for hi, hp, hb in holes:
+                    k0 = bisect.bisect_left(sx, hb['x0'])
+                    # 右扫：x0 升序 → (b.x0 − hb.x1) 单调增，超过当前最优就可 break
+                    for k in range(k0, len(smd)):
+                        bi, b = smd[k]
+                        if wg is not None and (b['x0'] - hb['x1']) * geom.MIL > wg[0]:
+                            break
+                        d = _mm(_box_gap(hb, b))
+                        key = (ai, bi, hi)
+                        if wg is None or d < wg[0] or (d == wg[0] and key < wkey):
+                            wg = (d, _ref(hp), b['d'], hp['x'], hp['y'],
+                                  (b['x0'] + b['x1']) / 2.0, (b['y0'] + b['y1']) / 2.0)
+                            wkey = key
+                    # 左扫：往前 x0 递减，前缀最大 x1 不减 → (hb.x0 − pmax) 单调增，可 break
+                    for k in range(k0 - 1, -1, -1):
+                        if wg is not None and (hb['x0'] - spmax[k]) * geom.MIL > wg[0]:
+                            break
+                        bi, b = smd[k]
+                        d = _mm(_box_gap(hb, b))
+                        key = (ai, bi, hi)
+                        if wg is None or d < wg[0] or (d == wg[0] and key < wkey):
+                            wg = (d, _ref(hp), b['d'], hp['x'], hp['y'],
+                                  (b['x0'] + b['x1']) / 2.0, (b['y0'] + b['y1']) / 2.0)
+                            wkey = key
         if wg:
             d, pref, bd = wg[0], wg[1], wg[2]
             sev = 'warn' if d < smt['tht_smd_gap_min'] else 'info'
@@ -1376,22 +1431,34 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         # 精度边界：本体用焊盘包围盒近似（导出没有本体外形），包围盒相交 ≠ 一定干涉
         # （斜放/异形本体四角会虚占），所以只有叠进去一大块才判 fail，其余 warn 要人看图。
         ov, cross = [], 0
-        for i in range(len(comps)):
-            for j in range(i + 1, len(comps)):
-                a, b = comps[i], comps[j]
+        # O(C²) → 按 x0 排序开窗：b.x0 ≥ a.x1 时 x 已不相交，后面的更远，直接 break。
+        # 跨面命中（cross）只在包围盒相交时才计，与扫描范围一致。
+        oord = sorted(range(len(comps)), key=lambda i: (comps[i]['x0'], i))
+        for ii in range(len(oord)):
+            i = oord[ii]
+            a = comps[i]
+            for jj in range(ii + 1, len(oord)):
+                j = oord[jj]
+                b = comps[j]
                 w = min(a['x1'], b['x1']) - max(a['x0'], b['x0'])
+                if w <= 0:
+                    break
                 h = min(a['y1'], b['y1']) - max(a['y0'], b['y0'])
-                if w <= 0 or h <= 0:
+                if h <= 0:
                     continue
                 if a['lay'] != 'both' and b['lay'] != 'both' and a['lay'] != b['lay']:
                     cross += 1
                     continue
                 sa = (a['x1'] - a['x0']) * (a['y1'] - a['y0'])
                 sb = (b['x1'] - b['x0']) * (b['y1'] - b['y0'])
-                ov.append((w * h, w * h / max(min(sa, sb), 1.0), a, b))
+                # a/b 与 (i,j) 都按原 comps 序：where 的 "↔" 方向与并列键都同旧版
+                oa, ob, pi, pj = (a, b, i, j) if i < j else (b, a, j, i)
+                ov.append((w * h, w * h / max(min(sa, sb), 1.0), oa, ob, pi, pj))
         if ov:
-            ov.sort(key=lambda t: (-t[1], -t[0]))
-            area, ratio, a, b = ov[0]
+            # 排序主键不变（-占比, -面积）；并列时原实现是遍历序（(i,j) 字典序）稳定保留靠前，
+            # 扫描序变了，所以把 (i,j) 显式接在后面作并列键。
+            ov.sort(key=lambda t: (-t[1], -t[0], t[4], t[5]))
+            area, ratio, a, b = ov[0][:4]
             am = area * (geom.MIL ** 2)
             sev = 'fail' if ratio >= 0.25 else 'warn'
             why = (' —— 小的一颗本体被盖掉 %.0f%%' % (ratio * 100) if ratio >= 0.25
