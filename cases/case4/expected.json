@@ -1,0 +1,70 @@
+{
+ "id": "case4-4L-array",
+ "name": "4 层综合合成板（case2 几何 2×2 拼合 + 内层 + 定点注入；由 tools/make_case4.py 生成）",
+ "board": "203.7 × 204.0 mm / 256 器件 / 924 焊盘 / 5224 段走线 / 92 过孔 / 4 层",
+ "profile": "jlc-4l-1oz",
+ "drc": {
+  "state": "passed",
+  "total": 0,
+  "note": "合成板未跑 EDA 原生 DRC：空结果是'没有 DRC 数据'，不是'DRC 通过'；覆盖对照不适用于本案例"
+ },
+ "expect": {
+  "counts": {
+   "fail": 4,
+   "warn": 3,
+   "drc": 0,
+   "dfm": 21
+  },
+  "rules": {
+   "comp_overlap": "fail",
+   "comp_mount_clear": "fail",
+   "mask_bridge": "fail",
+   "trace_width": "fail",
+   "comp_edge": "warn",
+   "comp_gap": "warn",
+   "tht_smd_gap": "warn",
+   "via_hole_min": "info",
+   "via_annular_min": "info",
+   "via_hole_gap": "info",
+   "tht_annular_min": "info",
+   "npth_hole_min": "info",
+   "npth_void_min": "info",
+   "slot_width": "info",
+   "pad_trace": "info",
+   "edge_copper": "info",
+   "stencil_area_ratio": "info",
+   "stencil_aspect_ratio": "info",
+   "inner_scope": "info",
+   "pour_scope": "info",
+   "smt_scope": "info"
+  },
+  "expect_clean": [
+   "via_hole_min",
+   "via_annular_min",
+   "via_hole_gap",
+   "tht_annular_min",
+   "npth_hole_min",
+   "npth_void_min",
+   "slot_width",
+   "pad_trace",
+   "edge_copper",
+   "stencil_area_ratio",
+   "stencil_aspect_ratio"
+  ],
+  "expect_values": {
+   "comp_mount_clear": -1.09982,
+   "comp_edge": 2.30482,
+   "comp_gap": 1.92862,
+   "tht_smd_gap": 1.90412,
+   "trace_width": 0.0762,
+   "mask_bridge": -0.1016,
+   "pad_trace": 0.152705,
+   "npth_void_min": 5.82519,
+   "via_hole_min": 0.3048,
+   "edge_copper": 0.666999,
+   "via_annular_min": 0.1524
+  },
+  "value_tol": 0.002,
+  "claim": "4 层合成板（924 焊盘/256 器件/203.7×204.0 mm）上：注入的 comp_overlap（R20 压进 R4，39%）与 comp_mount_clear（MH1 孔边到 U3 -1.10 mm）两条新结构规则都命中；内层 3 mil 细线被trace_width 抓到（4 层档 0.09 mm）；同时保留 case2 原有的 mask_bridge/comp_gap/comp_edge/tht_smd_gap 结论；inner_scope 报 2 个内层。"
+ }
+}

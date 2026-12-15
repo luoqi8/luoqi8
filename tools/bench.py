@@ -141,12 +141,13 @@ def main():
     ap.add_argument('--layers', type=int, default=2,
                     help='把线段复制到内层模拟多层板（3=4 层，4=6 层…；默认 2 层）')
     ap.add_argument('--case', default='case3',
-                    help='压测底板：case1（好板）/case2（94×94 大板）/case3（反例板，默认）')
+                    help='压测底板：case1（好板）/case2（94×94 大板）/case3（反例板，默认）/case4（4 层合成板）')
+    ap.add_argument('--profile', default=None,
+                    help='工艺档案（默认：底板有内层用 jlc-4l-1oz，否则 jlc-2l-1oz）')
     a = ap.parse_args()
     sizes = [int(s) for s in a.sizes.split(',') if s.strip()]
 
     base_case = os.path.join(ROOT, 'cases', a.case, 'geometry')
-    pmeta, caps = profiles.load('jlc-2l-1oz')
     base = None
     src = 'EDA 导出'
     if a.gerber:
@@ -155,6 +156,9 @@ def main():
         base, _ = fromgerber.load_package(gp)
         src = 'Gerber 通用入口'
     base = base or load_data(base_case)
+    # 底板自带内层（case4 是 4 层）就自动用 4 层档；否则按参数用 2 层档
+    prof_id = a.profile or ('jlc-4l-1oz' if dfm.inner_layers(base) else 'jlc-2l-1oz')
+    pmeta, caps = profiles.load(prof_id)
     lay_note = '；%d 层（内层复制）' % a.layers if a.layers > 2 else ''
     print('配置：%s   数据来源：%s（%s%s）   机器：%s'
           % (pmeta.get('name', 'jlc-2l-1oz'), src, a.case, lay_note, sys.platform))

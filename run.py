@@ -26,7 +26,7 @@
     # 3) 重新导出副本；4) 重算；5) 与改前报告做差集 → out/fix/repair.md。
     # 副本在 out/fix/<名字>.eprj3，打开它就是改好的工程；回滚见 dfmkit/repair.py。
 """
-import argparse, json, os, subprocess, sys, time
+import argparse, io, json, os, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
@@ -200,7 +200,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description='DFM Agent 流水线入口')
     ap.add_argument('--project', help='EDA 工程文件；给了就先导出')
     ap.add_argument('--out', default='out', help='输出目录（默认 out/）')
-    ap.add_argument('--case', help='直接跑仓库自带案例（case1/case2/case3）')
+    ap.add_argument('--case', help='直接跑仓库自带案例（case1/case2/case3/case4）')
     ap.add_argument('--dir', help='已有几何数据目录')
     ap.add_argument('--gerber', help='Gerber/Excellon 包（zip 或目录），任何 EDA 导出的都行')
     ap.add_argument('--drc', help='已有 DRC JSON')
@@ -232,7 +232,13 @@ def main(argv=None):
         drc_path = os.path.join(cdir, 'drc.json')
         silk = os.path.join(cdir, 'gerber', 'Gerber_TopSilkscreenLayer.GTO')
         name = a.name or {'case1': '555-BreathLight', 'case2': '64器件圆弧框板',
-                          'case3': 'DFM-BadCase'}.get(a.case, a.case)
+                          'case3': 'DFM-BadCase',
+                          'case4': '4L-Array-Injected'}.get(a.case, a.case)
+        # 案例自带说明（合成/缺数据的免责声明）→ 进报告头 banner
+        notes = []
+        _npth = os.path.join(cdir, 'notes.txt')
+        if os.path.exists(_npth):
+            notes = [ln.strip() for ln in io.open(_npth, encoding='utf-8') if ln.strip()]
         print('[1/3] 使用自带案例 %s' % a.case)
     elif a.dir:
         gdir, drc_path, silk = a.dir, a.drc, a.silk
@@ -263,7 +269,7 @@ def main(argv=None):
             if p and not os.path.exists(p):
                 sys.exit('缺文件 %s' % p)
     rep, data = analyse(gdir, drc_path, silk if silk and os.path.exists(silk) else None,
-                        name, a.profile)
+                        name, a.profile, notes=locals().get('notes'))
 
     # 复核要在写 report.json **之前**读进来：--out 常常就是上一轮的目录，
     # 先写后读会把"改之前"换成"改之后"，两份一模一样、永远通过（这类 bug 最隐蔽）。

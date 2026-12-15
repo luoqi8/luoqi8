@@ -35,13 +35,14 @@
 调 `getDfmRules()` 直接抛 `SYS_ApiError: DFM 仅在私有化构建可用`。所以对普通个人版用户，
 实际能用的只有 DRC——这正是本工具要补的那一层。
 
-三个案例的实测结果（`python tests/run_cases.py`）：
+四个案例的实测结果（`python tests/run_cases.py`）：
 
 | 案例 | 性质 | 原生 DRC | 本工具 | DRC 覆盖 | **DRC 盲区** |
 |---|---|---|---|---|---|
-| case1 | 自己的 555 呼吸灯板 | **0，passed** | FAIL 2 / WARN 7 | 0 | **9** |
+| case1 | 自己的 555 呼吸灯板 | **0，passed** | FAIL 2 / WARN 8 | 0 | **10** |
 | case2 | 另一个工程（94×94 mm，圆弧框，64 器件） | 1，failed | FAIL 3 / WARN 5 | 0 | 7 |
-| case3 | 人为注入 7 类缺陷的反例板 | 54，failed | FAIL 8 / WARN 3 | 3 | **8** |
+| case3 | 人为注入 7 类缺陷的反例板 | 54，failed | FAIL 8 / WARN 4 | 3 | **9** |
+| case4 | 合成 4 层板：case2 2×2 拼合 + 内层 + 注入（203.7×204.0 mm，256 器件，924 焊盘） | 未跑（空结果） | FAIL 4 / WARN 3 | — | — |
 
 最反直觉的是 case1：**DRC 全绿的板，丝印有 7 处压在焊盘开窗上，器件 J1 距板边只有 0.72 mm
 （贴片机夹边要夹掉约 3 mm），全板还有 12 对器件间距不足、5 项工艺参数贴着极限。**
@@ -338,7 +339,7 @@ python -m dfmkit.cli \
     --silk cases/case1/gerber/Gerber_TopSilkscreenLayer.GTO \
     --project 555-BreathLight --profile jlc-2l-1oz --md out.md
 
-# 三个案例回归测试
+# 四个案例回归测试
 python tests/run_cases.py
 ```
 
@@ -592,6 +593,8 @@ python -m dfmkit.mcp_server          # 挂进 MCP 客户端：agent/mcp.example.
 python tools/bench.py --naive            # 同一份代码跑两条路径做对照，自己复现
 python tools/bench.py --mask             # 阻焊桥单规则：窗口收缩 vs 全组合
 python tools/bench.py --gerber --sizes 1,2,3   # 走 Gerber 入口的数据（线段是碎段，更多）
+python tools/bench.py --case case2 --sizes 4,6,8            # 换底板（case1/case2/case3/case4）
+python tools/bench.py --case case4 --sizes 2,4              # case4=4 层合成板（自动用 4 层档）
 ```
 
 两条路"逐位相同"不是靠嘴说：`--mask` 顺手比对结果，`tests/run_mask.py` 拿全组合版本当裁判，
@@ -623,6 +626,9 @@ O(无铜孔 × 铜)，6×6 阵列（144 个无铜孔 / 3636 焊盘）时已经�
 | case2 8×8 | 2 | 14720 | 27840 | 1.02 s |
 | case2 4×4 | 4 | 3680 | 20880 | 0.21 s |
 | case2 8×8 | 4 | 14720 | 83520 | 1.07 s |
+| **case4** 1×1（4 层合成板） | 4 | 924 | 5224 | 0.06 s（全遍历 2.82 s，**48×**） |
+| case4 2×2 | 4 | 3696 | 20896 | 0.38 s（全遍历 44.83 s，**117×**） |
+| case4 4×4 | 4 | 14784 | 83584 | 3.88 s |
 
 （`--layers 4` 把同一批线段复制到内层：模拟多层板内层铜的规则负载；case2 板大、器件稀，
 网格邻域候选少，所以同样焊盘数反而更快、网格对全遍历的加速比更大。）**误报不变量**
@@ -692,7 +698,7 @@ python tools/export.py --project "/path/to/工程.eprj3" --out ./out
 | `tools/export_drc.js` | 原生 DRC 完整违规列表 |
 | `tools/export_gerber.js` | Gerber（取其中的 GTO 丝印层） |
 
-导出细节见 `tools/README.md`。**三个案例的原始数据都在 `cases/` 里，不装 EDA 也能直接复跑测试。**
+导出细节见 `tools/README.md`。**四个案例的原始数据都在 `cases/` 里，不装 EDA 也能直接复跑测试。**
 
 这不是唯一的路。**只要有 Gerber，不导出 JSON 也能查**（见 §3「任何 EDA 都能用」）——
 `--gerber` 走的是另一条独立实现的解析链（`dfmkit/gerber.py` + `dfmkit/fromgerber.py`），
@@ -754,7 +760,7 @@ dfmkit/          核心包
   cli.py         命令行入口
   profiles/      工艺档案（阈值外置，含 _source 溯源）：板材档 jlc-2l/4l-1oz + 装配档 jlc-smt
                  + 成本系数档 jlc-cost（自拟相对模型，_source 留空并写明"不是报价"）
-cases/           三个案例：几何 JSON + DRC JSON + GTO + Gerber 包 + expected.json
+cases/           四个案例：几何 JSON + DRC JSON + GTO + Gerber 包 + expected.json（case4 = 4 层合成板，由 tools/make_case4.py 生成）
 tests/           回归测试（计数、规则级别、覆盖、盲区下限、出图完整性、防假阳性/防漂移断言、
                  层识别鲁棒性 run_naming.py、多层内层 run_inner.py、阻焊桥等价性 run_mask.py、
                  钢网与贴装 run_paste.py、铺铜对象化 run_pour.py、二次复核 run_recheck.py、

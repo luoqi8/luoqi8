@@ -199,6 +199,7 @@
 | case1 | 555 呼吸灯板 41.9×34.3 mm，31 器件 | 0（passed） | FAIL 2 / WARN 8 | 0 | 10 |
 | case2 | 另一工程 94.2×94.4 mm，圆弧框，64 器件 | 1（failed） | FAIL 3 / WARN 5 | 0 | 7 |
 | case3 | 反例板（注入 7 类缺陷） | 54（failed） | FAIL 8 / WARN 4 | 3 | **9** |
+| case4 | 4 层合成板（case2 2×2 + 内层 + 注入；203.7×204.0 mm，924 焊盘） | 未跑（空结果） | FAIL 4 / WARN 3 | — | — |
 
 ## 8. 后续里程碑
 
@@ -231,7 +232,7 @@
 | `dfmkit/mcp_server.py` + `agent/` | AI Agent 接入：MCP 服务器（5 个只读工具）+ Skill + 配置样例 |
 | `docs/video.md` | 演示视频脚本（7 分镜，含预期画面） |
 | `app.py` / `run.py` / `dfmkit/` | 系统本体（检测台 / 命令行 / 引擎） |
-| `cases/case1~3` | 三个可运行案例（几何 + DRC + GTO + Gerber 包 + `expected.json`） |
+| `cases/case1~4` | 四个可运行案例（case4 为 4 层合成板，生成器 `tools/make_case4.py`；含几何 + DRC + `expected.json`） |
 | `tests/run_cases.py` 等 5 个 | 回归测试，退出码即结论 |
 | `MODEL.md` | 模型使用说明（开发期用 DeepSeek-V4.1-Flash，运行期零模型依赖） |
 
@@ -248,7 +249,7 @@
 ## 11. 评委复现（3 条命令）
 
 ```bash
-python tests/run_cases.py                      # 三案例全绿（退出码 0）
+python tests/run_cases.py                      # 四案例全绿（退出码 0）
 python app.py                                  # 浏览器打开检测台，拖 cases/case3 整个目录进去
 python run.py --gerber cases/case3/gerber/Gerber.zip --out out/gb --open
                                                # 不装 EDA：直接读 Gerber 包，同一结论

@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""回归测试：三个案例逐个断言，任何一条不满足即退出码 1。
+"""回归测试：四个案例逐个断言，任何一条不满足即退出码 1。
+
+案例清单：case1（555 呼吸灯板，2 层）/ case2（94×94 mm 圆弧框板，2 层）/
+case3（注入 7 类缺陷的反例板，2 层）/ case4（2×2 拼合 4 层合成板：924 焊盘、
+256 器件、内层细线 + comp_overlap + comp_mount_clear 注入；由 tools/make_case4.py
+从 case2 几何确定性变换生成）。
 
 设计原则：断言"从什么变成什么"，而不是只断言"报错了"。
   - counts        ：FAIL/WARN 总数必须与期望一致
@@ -44,10 +49,12 @@ def run_case(case_dir, profile='jlc-2l-1oz'):
 def main():
     ok = True
     rows = []
-    for name in ('case1', 'case2', 'case3'):
+    for name in ('case1', 'case2', 'case3', 'case4'):
         cdir = os.path.join(ROOT, 'cases', name)
-        exp = json.load(open(os.path.join(cdir, 'expected.json'), encoding='utf-8'))['expect']
-        rep, data = run_case(cdir)
+        doc = json.load(open(os.path.join(cdir, 'expected.json'), encoding='utf-8'))
+        exp = doc['expect']
+        # case4 是 4 层档：expected.json 顶层给 profile，其余默认双层档
+        rep, data = run_case(cdir, profile=doc.get('profile', 'jlc-2l-1oz'))
         c = rep.counts()
         fails = []
 

@@ -26,7 +26,7 @@
 | 与原生 DRC 并联而非替代 | `merge.py` 按类别合并，重复项降级 | case3：7 类缺陷中 3 类 DRC 亦报、5 类为盲区 | ✅ |
 | 定位到具体对象 | 每条 Finding 带位号/坐标 | 如 `D1.1, J1.1, J1.2, J1.3, J2.2, SW1.4`；铜皮级指名到块（`铺铜区 #1（底层，1003.1 mm²）`） | ✅ |
 | 工艺可切换 | `profiles/*.json`（板材档与装配档分开，装配档自动叠加） | 双层↔四层切换后 WARN 7→5；钢网厚度换成 0.12 mm 时面积比/宽厚比随之收紧 | ✅ |
-| 可复现 | `tests/run_cases.py` 退出码 | 三案例全部 PASS | ✅ |
+| 可复现 | `tests/run_cases.py` 退出码 | 四案例全部 PASS | ✅ |
 | 结论一眼看懂 | HTML 报告 + 控制台一句话结论 | 「不可直接下单 — 8 项越界，3 项踩线」 | ✅ |
 | 问题能定位 | 每条 fail/warn 带 `at` 坐标，落在俯视图上 | 测试断言"无坐标即失败" | ✅ |
 | 问题能落地修 | 每条 fail/warn 带 `hint`：还差多少 mm/mil + 指名对象 + 具体动作 | 断言"无改法即失败""差值为负即失败"；反向验证过会红 | ✅ |
@@ -65,7 +65,7 @@
 | 索引不改变结论 | 同上：200 条随机线段 + 600 个随机点 | 网格版 `seg_gap`/`contains` 与逐边全遍历/`poly_contains` 逐位相同（含多边形缺口）；case1 全量规则 0.62 s（全遍历 7 s 量级） | ✅ |
 | 成本粗估有刻度、标口径 | `tests/run_cost.py`：手算拼板 + 单调性 + 托底 | 41.9×34.3 在 200×150 面板 15 片/81%（与手算一致）；四层 ¥30 > 双层 ¥8；小孔钻孔 ×1.8、3mil 细线板费 ×1.35；小板明说"起步价托底"；报告四处（text/md/json/html）都标"不是报价" | ✅ |
 
-## 三、三个测试案例（预期结果）
+## 三、四个测试案例（预期结果）
 
 运行 `python tests/run_cases.py`，当前实测：
 
@@ -74,8 +74,11 @@
 | case1 | 555 呼吸灯板 41.9×34.3 mm，31 器件 | 0，passed | FAIL 2 / WARN 8 | 0 | 10 | PASS |
 | case2 | 另一工程 94.2×94.4 mm，64 器件，圆弧框 | 1，failed | FAIL 3 / WARN 5 | 0 | 7 | PASS |
 | case3 | 反例板（注入 7 类缺陷） | 54，failed | FAIL 8 / WARN 4 | 3 | 9 | PASS |
+| case4 | 4 层合成板（case2 2×2 + 内层 + 注入；203.7×204.0 mm，924 焊盘；`tools/make_case4.py` 生成） | 未跑（空结果，不是 DRC 通过） | FAIL 4 / WARN 3 | — | — | PASS |
 
-case3 的注入清单与命中对照：见 `docs/evidence.md`。
+case3 的注入清单与命中对照：见 `docs/evidence.md`。case4 的注入：`comp_overlap`（R20 压进 R4 39%）、
+`comp_mount_clear`（MH1 孔边到 U3 −1.10 mm）、内层 3 mil 细线（`trace_width` 4 层档）都命中，
+同时保留 case2 的 `mask_bridge`/`comp_gap`/`comp_edge`/`tht_smd_gap`；`inner_scope` 报 2 个内层。
 
 此外 `tests/run_ui.py` 覆盖检测台的四条上传链路（整套数据 / 仅几何 / zip / **Gerber 包**），
 后两者与实际拖进浏览器的输入完全一致；Gerber 包那条路径与"整套数据"给出同一个结论（FAIL 7 / WARN 1），
