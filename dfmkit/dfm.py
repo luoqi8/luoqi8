@@ -2,7 +2,7 @@
 """DFM 规则集。每条规则声明：类别、工艺下限、DRC 侧是否有对应规则。
 阈值来自嘉立创工艺页，可按厂商/工艺覆盖（--caps）。
 """
-import math, itertools, os, sys
+import math, os, sys
 from . import geom
 from .core import Finding
 
@@ -315,6 +315,58 @@ def _pour_src(data):
     if 'pours' not in data:
         return 'none'
     return 'ok' if data['pours'] else 'empty'
+
+
+class _SegGrid:
+    """线段网格：只回答"这块区域附近有哪些设计走线"（npth_void_min 的邻域预筛）。
+
+    为什么要有：无铜孔周围掏铜是 O(无铜孔 × 铜)。case4 4×4（64 个无铜孔 ×
+    8.4 万段线）要算 535 万次点到线段距离，是整板耗时的一半以上，也是规模
+    放大后唯一的超线性项；而每个孔真正"够得着"的线只有身旁那几根。
+    铺铜描边（pk）本来就不进这条规则，建格时跳过；跨 4 格以上的长线放 big，
+    任何查询都带回（宁可多算，不可漏算）。判定仍走原来的精确几何。
+    """
+
+    def __init__(self, lines, pk, cell=100.0):
+        self.cell = float(cell)
+        self.lines = []
+        self.g = {}
+        self.big = []
+        for l in lines:
+            a, b, w, lay, net = l
+            if pk and tuple((a, b, w, lay)) in pk:
+                continue
+            i = len(self.lines)
+            self.lines.append(l)
+            x0, x1 = (a[0], b[0]) if a[0] <= b[0] else (b[0], a[0])
+            y0, y1 = (a[1], b[1]) if a[1] <= b[1] else (b[1], a[1])
+            nx = int(x1 // self.cell) - int(x0 // self.cell) + 1
+            ny = int(y1 // self.cell) - int(y0 // self.cell) + 1
+            if nx * ny > 64:                  # 覆盖 64 格以上（大斜线/超长线）才进 big
+                self.big.append((i, x0, y0, x1, y1))
+                continue
+            for ix in range(int(x0 // self.cell), int(x1 // self.cell) + 1):
+                for iy in range(int(y0 // self.cell), int(y1 // self.cell) + 1):
+                    self.g.setdefault((ix, iy), []).append(i)
+
+    def near(self, x0, y0, x1, y1):
+        """返回与包围盒相交的网格里出现过的线（原序索引, 线元组）。"""
+        seen = set()
+        c = self.cell
+        for ix in range(int(x0 // c), int(x1 // c) + 1):
+            for iy in range(int(y0 // c), int(y1 // c) + 1):
+                for i in self.g.get((ix, iy), ()):
+                    if i not in seen:
+                        seen.add(i)
+                        yield i, self.lines[i]
+        for i, bx0, by0, bx1, by1 in self.big:
+            # big 必须按包围盒过滤：C2×2 的 case4 里有 9000 多条 >400 mil 的长线，
+            # 不过滤的话每次查询都全带回（实测候选 1.18M，等于没加速）。
+            if bx1 < x0 or bx0 > x1 or by1 < y0 or by0 > y1:
+                continue
+            if i not in seen:
+                seen.add(i)
+                yield i, self.lines[i]
 
 
 def _pour_near(pour, x, y, r):
@@ -644,10 +696,29 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                          hint=_hint(nd, how) if bad else ''))
 
         worst = (1e9, None, None)
-        for a, b in itertools.combinations(vias, 2):
-            dd = math.hypot(a['x'] - b['x'], a['y'] - b['y']) - (a['hole'] + b['hole']) / 2.0
-            if dd < worst[0]:
-                worst = (dd, a, b)
+        # 原实现是两两全组合 O(V²)：4×4 的 case4 有 1472 个过孔 = 108 万对。
+        # 改按 x 排序扫：后一对的 dx 只会更大，dx - 两孔半径（取全局 rmax 作保守
+        # 下界）已经超过当前最优就剪掉；同距离时仍取"原列表序里更靠前的那对"
+        # （原实现组合按 (i,j) 字典序、严格 <，相等不替换）。
+        order = sorted(range(len(vias)), key=lambda i: (vias[i]['x'], i))
+        rmax = max(v['hole'] for v in vias) / 2.0
+        best_key = None
+        for ii in range(len(order)):
+            i = order[ii]
+            a = vias[i]
+            ra = a['hole'] / 2.0
+            for jj in range(ii + 1, len(order)):
+                j = order[jj]
+                b = vias[j]
+                dx = b['x'] - a['x']          # ≥0（按 x 升序）
+                if dx - ra - rmax > worst[0]:
+                    break
+                dd = math.hypot(dx, a['y'] - b['y']) - (a['hole'] + b['hole']) / 2.0
+                key = (i, j) if i < j else (j, i)
+                if dd < worst[0] or (dd == worst[0] and (best_key is None or key < best_key)):
+                    # 输出仍按原列表序 (小索引 → 大索引)：where 里 "(a)-(b)" 的先后不变
+                    worst = (dd, a, b) if i < j else (dd, b, a)
+                    best_key = key
         mw = _mm(worst[0])
         sev = 'fail' if mw < C['via_hole_gap'] else 'info'
         bad = sev in ('fail', 'warn')
@@ -704,15 +775,31 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         # 各有一块铜皮盖着（两层多边形在 2D 上重叠是常态），那是同一个毛病要一起改，
         # 不是两个毛病——分开数会把 "1 个孔" 报成 "2 处违规"。
         inside = {}
+        # ---- 邻域预筛：孔只量"身旁"的铜 ----
+        # 原实现每个无铜孔扫全部线 + 全部焊盘 = O(孔 × 铜)，是规模放大后唯一的
+        # 超线性项（case4 4×4：64 孔 × 8.4 万线 = 535 万次 seg_pt，占掉一半时间）。
+        # 改成两层网格（线段 _SegGrid + 焊盘 _PadGrid）+ 半径 ×4 扩张：当候选里
+        # 最近铜的 dd + r ≤ 本轮半径时，更近的铜必在框内，可以停。
+        # **判定完全等价**：同距离时按原实现的遍历顺序取（线 → 铺铜 → 焊盘、
+        # 同类取原序靠前；原来是这个顺序逐条严格 <，相等不替换）。
+        segg = _SegGrid(lines, pk) if npth else None
+        pad_idx = {id(q): j for j, q in enumerate(pads)}
+        wmax = 0.0
+        for (a, b, w, lay, net) in lines:
+            if pk and tuple((a, b, w, lay)) in pk:
+                continue
+            if w > wmax:
+                wmax = w
+        prmax = 0.0
+        for q in pads:
+            bx0q, by0q, bx1q, by1q = _pad_bbox(q)
+            prmax = max(prmax, (bx1q - bx0q) / 2.0, (by1q - by0q) / 2.0)
+        margin = max(wmax / 2.0, prmax)      # 查询框外扩：包住线宽/焊盘自身的尺码
         for p in npth:
             r = geom.hole_dim(p['hole']) / 2.0
-            for (a, b, w, lay, net) in lines:
-                if pk and tuple((a, b, w, lay)) in pk:
-                    continue           # 铺铜描边按铺铜对象算，下面几行
-                dd = geom.seg_pt(p['x'], p['y'], a[0], a[1], b[0], b[1]) - r - w / 2.0
-                if dd < worst[0]:
-                    worst = (dd, p, '走线 %s %s %.0f mil' % (net or '-', _lay(lay), w))
-            for pour in pours:
+            hit = None                        # (dd, 类别 0线/1铜/2盘, 原序, 描述)
+            # 铺铜：保持原逻辑（含 inside 归集），每孔只算一遍
+            for j, pour in enumerate(pours):
                 # 孔在铜里不是"间距"问题：铜四面围住，量"距离"没有意义，
                 # 交给 npth_in_pour。这里只量"在铜外、但贴得近"。
                 if geom.poly_contains(pour['poly'], p['x'], p['y']):
@@ -727,14 +814,30 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                 if not _pour_near(pour, p['x'], p['y'], worst[0] + r):
                     continue
                 dd = geom.poly_pt_dist(pour['poly'], p['x'], p['y']) - pour['w'] / 2.0 - r
-                if dd < worst[0]:
-                    worst = (dd, p, pour['label'])
-            for q in pads:
-                if q is p:
-                    continue
-                dd = geom.pad_pt_dist(q, p['x'], p['y']) - r
-                if dd < worst[0]:
-                    worst = (dd, p, '焊盘 %s' % _ref(q))
+                if hit is None or dd < hit[0] or (dd == hit[0] and (1, j) < (hit[1], hit[2])):
+                    hit = (dd, 1, j, pour['label'])
+            R = 100.0
+            while True:
+                qq = R + margin
+                for i, (a, b, w, lay, net) in segg.near(p['x'] - qq, p['y'] - qq,
+                                                        p['x'] + qq, p['y'] + qq):
+                    dd = geom.seg_pt(p['x'], p['y'], a[0], a[1], b[0], b[1]) - r - w / 2.0
+                    if hit is None or dd < hit[0] or (dd == hit[0] and (0, i) < (hit[1], hit[2])):
+                        hit = (dd, 0, i, '走线 %s %s %.0f mil' % (net or '-', _lay(lay), w))
+                for q in grid.near(p['x'] - qq, p['y'] - qq, p['x'] + qq, p['y'] + qq):
+                    if q is p:
+                        continue
+                    dd = geom.pad_pt_dist(q, p['x'], p['y']) - r
+                    j = pad_idx[id(q)]
+                    if hit is None or dd < hit[0] or (dd == hit[0] and (2, j) < (hit[1], hit[2])):
+                        hit = (dd, 2, j, '焊盘 %s' % _ref(q))
+                if hit is not None and hit[0] + r <= R:
+                    break                   # 全局最近已落进本轮框内
+                if hit is None and R > 1e7:
+                    break
+                R *= 4.0
+            if hit is not None and hit[0] < worst[0]:
+                worst = (hit[0], p, hit[3])
         mv = _mm(worst[0])
         sev = 'fail' if mv < C['npth_void_min'] else ('warn' if mv < C['npth_void_rec'] else 'info')
         bad = sev in ('fail', 'warn')

@@ -47,8 +47,11 @@ def tile(base, k, layers=2, unique_refs=True):
                 o = copy.deepcopy(p)
                 o['x'] += dx
                 o['y'] += dy
-                if o.get('d') and unique_refs:
-                    o['d'] = '%s@%d%d' % (o['d'], ix, iy)
+                if unique_refs:
+                    if o.get('d'):
+                        o['d'] = '%s@%d%d' % (o['d'], ix, iy)
+                else:
+                    o['d'] = ''      # 与 bench._shift 同款：抹位号，只考几何/孔口径
                 pads.append(o)
             for v in base['vias']:
                 o = copy.deepcopy(v)
@@ -105,6 +108,23 @@ def main():
     ok(all(s1b[r] == s4b.get(r) for r in s1b),
        'case2 六条规则的实测最小值与单板逐位相同：%s'
        % {r: (s1b[r], s4b.get(r)) for r in s1b if s1b[r] != s4b.get(r)})
+
+    print('== case4（4 层合成板）清位号后 4×4（14784 焊盘）：规则集与实测逐位一致')
+    # 与 bench 同夹具（_shift 抹位号）：只考几何/孔/铺铜口径；请求从 4×4 的 1.05 s 锁回
+    # 线性附近（1×1 0.06 s × 16 ≈ 0.96 s），逐位一致断言防止"加速把结论改坏"。
+    base4 = load_data(os.path.join(ROOT, 'cases', 'case4', 'geometry'))
+    caps4 = profiles.load('jlc-4l-1oz')[1]          # case4 是 4 层板：按 4 层档判
+    s1c = _hot(dfm.run(tile(base4, 1, unique_refs=False), caps4))
+    ok(len(s1c) == 2, 'case4 清位号单板：%d 条 fail/warn 规则（trace_width / mask_bridge）' % len(s1c))
+    big4 = tile(base4, 4, unique_refs=False)      # case4 自带内层，无须再 layers=4
+    ok(len(big4['pads']) == 924 * 16 and len(big4['lines']) == 5224 * 16,
+       'case4 4×4 → %d 焊盘 / %d 线段' % (len(big4['pads']), len(big4['lines'])))
+    s4c = _hot(dfm.run(big4, caps4))
+    ok(set(s4c) == set(s1c), 'case4 4×4 规则集不变（多 %s / 少 %s）'
+       % (sorted(set(s4c) - set(s1c)), sorted(set(s1c) - set(s4c))))
+    ok(all(s1c[r] == s4c.get(r) for r in s1c),
+       'case4 4×4 两条规则实测最小值与单板逐位相同（孔/走线/铜口径没漂）：%s'
+       % {r: (s1c[r], s4c.get(r)) for r in s1c if s1c[r] != s4c.get(r)})
 
     print('== 多层：2×2 + 内层复制（4 层）不报错，内层口径正常')
     b3 = load_data(os.path.join(ROOT, 'cases', 'case3', 'geometry'))
