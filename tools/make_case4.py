@@ -61,12 +61,7 @@ def _shift_outline(poly, dx, dy):
             i += 4
         else:
             i += 1
-    out = []
-    for j, (px, py) in enumerate(pts):
-        out += [round(px + dx, 4), round(py + dy, 4)]
-        if j:
-            out.append('L')
-    # 写成 [x0,y0,'L',x1,y1,'L',...] 或者简单点：首点 + L + 余点
+    # 写成 [x0, y0, 'L', x1, y1, 'L', ...]：首点 + L + 余点
     flat = [round(pts[0][0] + dx, 4), round(pts[0][1] + dy, 4)]
     for px, py in pts[1:]:
         flat += ['L', round(px + dx, 4), round(py + dy, 4)]
