@@ -143,8 +143,8 @@ def main():
     ok(not _by(F7, 'pour_trace') and not _by(F7, 'pour_pad'),
        '数据源不导铺铜时两条规则一条都不出（不假装查过）')
     scope = _by(F7, 'pour_scope')
-    ok(scope and '铺铜与异网走线/焊盘的间距' in scope[0].detail,
-       'pour_scope 把"间距"写进未查清单')
+    ok(scope and '铺铜与异网走线/焊盘/同层铺铜的间距' in scope[0].detail,
+       'pour_scope 把"间距"（含同层铺铜）写进未查清单')
     scope2 = _by(F6, 'pour_scope')
     ok(True, '（负片计数见 pour_scope 的"含负片图元"说明）')
 
@@ -161,6 +161,59 @@ def main():
        'case1 铺铜到焊盘最小 %.3f mm' % (p[0].measured if p else -1))
     ok(t and '连在铜上' in t[0].detail,
        'case1 有大量"连在铜上"的走线（热焊盘辐条），必须算相连')
+    q = _by(F8, 'pour_pour')
+    ok(q and q[0].severity == 'info' and abs(q[0].measured - 0.968) < 0.01,
+       'case1 同层铺铜两两最小 0.968 mm（INFO）；共 21 对' if q else 'case1 pour_pour 缺失')
+
+
+
+    print('== 同层铺铜 × 铺铜：相接/嵌套=同一块铜，没连上又太近=异网不足')
+    def rect(x0, y0, x1, y1, lay=1):
+        return _pour([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], lay=lay,
+                     label='铺铜区 #%s（%s）' % (abs(hash((x0, y0, x1, y1))) % 100, '顶层'))
+
+    A = rect(0, 0, 100, 100)
+    B_gap = rect(102, 0, 202, 100)
+    Fp = _run(_data(pours=[A, B_gap]))
+    pq = _by(Fp, 'pour_pour')
+    ok(pq and pq[0].severity == 'fail' and abs(pq[0].measured - _mm(2.0)) < 1e-6,
+       '两块同层铜皮间隙 2 mil = 0.051 mm → FAIL（实测对得上）')
+    ok(pq and pq[0].hint, 'FAIL 带改法')
+
+    B_far = rect(290, 0, 390, 100)
+    Fp2 = _run(_data(pours=[A, B_far]))
+    pq2 = _by(Fp2, 'pour_pour')
+    ok(pq2 and pq2[0].severity == 'info' and abs(pq2[0].measured - _mm(190)) < 1e-6,
+       '间隙 190 mil = 4.83 mm → info')
+
+    B_touch = rect(100, 0, 200, 100)
+    Fp3 = _run(_data(pours=[A, B_touch]))
+    pq3 = _by(Fp3, 'pour_pour')
+    ok(pq3 and pq3[0].severity == 'info' and '相接' in pq3[0].detail,
+       '两块相接（距离 0）→ 同一块铜，不计间距、不报 fail：%s' % (pq3[0].detail[:40] if pq3 else '-'))
+
+    B_nested = rect(20, 20, 80, 80)
+    Fp4 = _run(_data(pours=[A, B_nested]))
+    pq4 = _by(Fp4, 'pour_pour')
+    ok(pq4 and pq4[0].severity == 'info' and '相接' in pq4[0].detail,
+       '一块完全落在另一块里（嵌套）→ 同一块铜，不报 fail')
+
+    B_other = rect(102, 0, 202, 100, lay=2)
+    Fp5 = _run(_data(pours=[A, B_other]))
+    ok(not _by(Fp5, 'pour_pour'), '跨层两块铜皮不查（中间隔介质，没有"间距"）')
+
+    # 等价性：索引版（边多的一块建索引 + 逐边近邻）与全遍历 poly_poly_dist 必须一致
+    random.seed(11)
+    bad = 0
+    for _ in range(60):
+        dx = random.uniform(101, 160); dy = random.uniform(-60, 60)
+        cand = [(dx + x, dy + y) for (x, y) in [(0, 0), (100, 0), (100, 100), (0, 100)]]
+        naive = geom.poly_poly_dist(A['poly'], cand)
+        best, _st = dfm._pour_pair_spacing([A, _pour(cand)])
+        got = None if best is None else best[0]
+        if naive <= dfm.PC_CAP and (got is None or abs(got - naive) > 1e-6):
+            bad += 1
+    ok(bad == 0, '60 组随机平移：索引版与 poly_poly_dist 全遍历一致')
 
     print('== 报告：范围说明与计数都对得上')
     rep, _d = pipeline.analyse(os.path.join(ROOT, 'cases', 'case1', 'geometry'),
@@ -169,8 +222,8 @@ def main():
                                             'Gerber_TopSilkscreenLayer.GTO'), 'case1')
     ok(not _by(rep.findings, 'pour_trace'), 'EDA 链没有 pour_trace（数据里没有铺铜）')
     sc = _by(rep.findings, 'pour_scope')[0]
-    ok('未查 铺铜到板边' in sc.detail and '铺铜与异网走线/焊盘的间距' in sc.detail,
-       'EDA 链的 pour_scope 明说三项都没查')
+    ok('未查 铺铜到板边' in sc.detail and '铺铜与异网走线/焊盘/同层铺铜的间距' in sc.detail,
+       'EDA 链的 pour_scope 明说三项（含同层铺铜间距）都没查')
 
     print()
     if FAILS:

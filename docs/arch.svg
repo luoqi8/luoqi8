@@ -50,8 +50,8 @@
   <text x="600" y="182" font-size="12" fill="#8a6a4b">电气正确性</text>
 
   <rect x="584" y="206" width="212" height="112" rx="8" fill="#eef7f1" stroke="#a8cfba"/>
-  <text x="600" y="230" font-size="13" font-weight="700" fill="#1f5138">dfm.py 23 条工艺规则</text>
-  <text x="600" y="250" font-size="12" fill="#1f5138">孔 7 · 槽 1 · 铜 6 · 阻焊 1 · 丝印 1 · 结构 2</text>
+  <text x="600" y="230" font-size="13" font-weight="700" fill="#1f5138">dfm.py 24 条工艺规则</text>
+  <text x="600" y="250" font-size="12" fill="#1f5138">孔 7 · 槽 1 · 铜 7 · 阻焊 1 · 丝印 1 · 结构 2</text>
   <text x="600" y="268" font-size="12" font-weight="700" fill="#1f5138">钢网 2 · 贴装 3（DRC 全无）+ 成本粗估</text>
   <text x="600" y="288" font-size="12" fill="#4a6b58">阈值外置 profiles/*.json</text>
   <text x="600" y="306" font-size="12" fill="#4a6b58">geom.py 几何内核（精确距离）</text>

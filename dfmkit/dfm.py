@@ -446,6 +446,60 @@ class _EdgeIndex:
         return None if d > cap else d
 
 
+def _pour_pair_spacing(pours, cap=PC_CAP):
+    """同层铺铜 × 铺铜：返回 (最差一对, 统计)。
+
+    判据和走线那条是同一个道理，只是对象换成两块面：
+      · **相接/相交/嵌套 → 同一块铜**（同网），不计间距 —— 这就是"按多边形接触反推"：
+        两块皮若同网，EDA 里本就会并成一块；还是两块，说明中间一定被挖开过。
+      · 0 < 间隙 < 下限 → 没连上就是异网铜皮，间距不足 → 报。
+    跨层不查：不同层中间隔着介质，没有"间距"这个概念。
+    """
+    live = [p for p in pours if not p.get('neg')]
+    idxs = {}
+    stat = {'pairs': 0, 'linked': 0, 'far': 0}
+    best = None
+    for i in range(len(live)):
+        for j in range(i + 1, len(live)):
+            a, b = live[i], live[j]
+            if a['lay'] != b['lay']:
+                continue
+            stat['pairs'] += 1
+            dx = max(a['bbox'][0] - b['bbox'][2], b['bbox'][0] - a['bbox'][2], 0.0)
+            dy = max(a['bbox'][1] - b['bbox'][3], b['bbox'][1] - a['bbox'][3], 0.0)
+            if math.hypot(dx, dy) > cap:
+                stat['far'] += 1
+                continue
+            # 边多的那块建索引，另一块逐条边近邻查询（与走线/焊盘同一套扩张搜索）
+            big, small = (a, b) if len(a['poly']) >= len(b['poly']) else (b, a)
+            idx = idxs.get(id(big))
+            if idx is None:
+                idx = idxs[id(big)] = _EdgeIndex(big['poly'])
+            d, at = cap + 1.0, None
+            for (p0, q0) in geom.poly_edges(small['poly']):
+                g = idx.seg_gap(p0, q0, min(cap, d))
+                if g is not None and g < d:
+                    d = g
+                    at = [(p0[0] + q0[0]) / 2.0, (p0[1] + q0[1]) / 2.0]
+                    if d <= 1e-9:
+                        break
+            if d > 1e-9:
+                # 一块整个落在另一块里（嵌套/重叠）→ 同一块铜；相接也在这里判
+                for (px, py) in small['poly']:
+                    if idx.contains(px, py):
+                        d, at = 0.0, [px, py]
+                        break
+            if d <= 1e-9:
+                stat['linked'] += 1
+                continue
+            if d > cap:
+                stat['far'] += 1
+                continue
+            if best is None or d < best[0]:
+                best = (d, a, b, at[0], at[1])
+    return best, stat
+
+
 def _pour_spacing(pours, pads, lines, pk, cap=PC_CAP):
     """铺铜 × 异网走线 / 焊盘：返回 (走线最差, 焊盘最差, 统计)。
 
@@ -837,6 +891,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     # 而且 Gerber 链上根本没有 DRC 在场，这条是那边唯一的护栏。
     if pours and [p for p in pours if not p.get('neg')]:
         bt, bp, pstat = _pour_spacing(pours, pads, lines, pk)
+        pp_best, pstat2 = _pour_pair_spacing(pours)
         lim = C['pour_clear_min']
         for rid, title, hit, n_linked, n_unknown, unit, act in (
                 ('pour_trace', '铺铜到异网走线', bt, pstat['linked_t'], pstat['unknown_t'],
@@ -872,6 +927,38 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                                        '网络不反推：0 距离视为同网汇流（热焊盘辐条就是这样），'
                                        '0 < 距离 < 下限按异网判'],
                              count=pstat['pours']))
+
+        # 同层铺铜 × 铺铜（跨层不适用）：相接/嵌套=同一块铜，没连上又太近=异网不足
+        if pstat2['pairs']:
+            if pp_best is None:
+                F.append(Finding('pour_pour', '铺铜到铺铜（同层）', 'dfm', 'info', 'pour',
+                                 '%d 对同层铺铜：%.1f mm 内没有间隙不足的%s'
+                                 % (pstat2['pairs'], PC_CAP * geom.MIL,
+                                    '（%d 对相接/嵌套，按同一块铜不计）' % pstat2['linked']
+                                    if pstat2['linked'] else ''),
+                                 None, lim, '',
+                                 evidence=['同层两块铺铜相接或嵌套 → 同一块铜（同网），不计间距；'
+                                           '分开且间隙不足 → 异网铜皮间距不足；跨层不适用'],
+                                 count=pstat2['pairs']))
+            else:
+                d, pa, pb, px, py = pp_best
+                m = _mm(d)
+                sev = 'fail' if m < lim else 'info'
+                bad = sev == 'fail'
+                nd = lim - m if bad else None
+                F.append(Finding('pour_pour', '铺铜到铺铜（同层）', 'dfm', sev, 'pour',
+                                 '最小 %.3f mm @ %s ↔ %s（下限 %.3f mm）%s'
+                                 % (m, pa['label'], pb['label'], lim,
+                                    '；另有 %d 对相接/嵌套（同一块铜，不计间距）' % pstat2['linked']
+                                    if pstat2['linked'] else ''),
+                                 m, lim, '%s ↔ %s' % (pa['label'], pb['label']),
+                                 at=[[px, py]], need=nd,
+                                 hint=_hint(nd, '%s 与 %s 之间让开 %s mil：'
+                                                '把其中一块皮往回收，或把中间那块异网铜挪开'
+                                            % (pa['label'], pb['label'], _mil(nd))) if bad else '',
+                                 evidence=['同层两块铺铜相接或嵌套 → 同一块铜（同网），不计间距；'
+                                           '分开且间隙不足 → 异网铜皮间距不足；跨层不适用'],
+                                 count=len(pours)))
 
     # --- 焊盘边到线边 ---
     # 原来是 焊盘×走线 全遍历（1616×3664 = 592 万次 pad_seg_dist，实测占 87% 时间）。
@@ -1299,7 +1386,7 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
     # ——否则"全绿"会被读成"铜皮也没问题"。
     psrc = _pour_src(data)
     if psrc == 'none':
-        pv = ('未查 铺铜到板边、无铜孔是否落在铜里、铺铜与异网走线/焊盘的间距'
+        pv = ('未查 铺铜到板边、无铜孔是否落在铜里、铺铜与异网走线/焊盘/同层铺铜的间距'
               ' —— 这个数据源不导铺铜（EDA 私有导出只有焊盘/走线/过孔），'
               '要用 Gerber 包或 ODB++ 才看得到铜皮')
     elif psrc == 'empty':
@@ -1309,14 +1396,13 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
         # 直接复用 pour_edge 已经算好的那一块：这里再 min 一遍会因为两块铺铜的
         # 距离只差浮点末位而选出**另一块**，两行报出不同的名字（实测踩过）。
         pv = ('已查 铺铜到板边（%d 块，最小 %.3f mm @ %s）、无铜孔是否落在铜里、'
-              '铺铜与异网走线/焊盘的间距（边到边，负片跳过）'
+              '铺铜与异网走线/焊盘/同层铺铜的间距（边到边；相接/嵌套按同一块铜，跨层不适用；负片跳过）'
               % (len(pours), pour_row[2], pour_row[1]['label']))
         if negs:
             pv += ('；含负片图元（%%LPC）%d 块，按正片近似——"孔在铜里"与间距两项对它们不查'
                    % len(negs))
     F.append(Finding('pour_scope', '铺铜检查范围', 'dfm', 'info', 'edge',
-                     '%s。未查 两块铺铜之间的间距（同层异网铜皮要先判网络，当前不反推）、'
-                     '铺铜面积对成本的影响（粗估按板框面积，不算铜重）'
+                     '%s。未查 铺铜面积对成本的影响（粗估按板框面积，不算铜重）'
                      % pv,
                      None, None, '',
                      evidence=['铺铜判据是「G36/G37 多边形 + 与它重合的描边环」：'

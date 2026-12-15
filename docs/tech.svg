@@ -8,7 +8,7 @@
 <rect x="0" y="0" width="1600" height="96" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
 <line x1="0" y1="96" x2="1600" y2="96" stroke="#dfe3e0"/>
 <text x="40" y="52" font-size="27" fill="#1c2321" font-weight="700">DFM Agent · 技术图</text>
-<text x="40" y="78" font-size="13.5" fill="#5b6472">与原生 DRC 并联的可制造性检查 —— 23 条工艺规则 · 两条独立数据链 · 二次复核与受限修复闭环</text>
+<text x="40" y="78" font-size="13.5" fill="#5b6472">与原生 DRC 并联的可制造性检查 —— 24 条工艺规则 · 两条独立数据链 · 二次复核与受限修复闭环</text>
 <rect x="1281.04" y="32" width="278.96" height="32" rx="16" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
 <text x="1420.52" y="53" font-size="12" fill="#5b6472" text-anchor="middle">python tests/run_cases.py 退出码即结论</text>
 <rect x="1161.04" y="32" width="110" height="32" rx="16" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
@@ -35,7 +35,7 @@
 <text x="358" y="278.0" font-size="11.8" fill="#1c2321">同刻 24×（1.51 s vs 35.72 s）</text>
 <line x1="628" y1="244" x2="644" y2="244" stroke="#8a929e" stroke-width="2" marker-end="url(#ar)"/>
 <rect x="648" y="146" width="280" height="196" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
-<text x="662" y="172" font-size="13.5" fill="#1f5138" font-weight="700">规则引擎  dfmkit/dfm.py · 23 条</text>
+<text x="662" y="172" font-size="13.5" fill="#1f5138" font-weight="700">规则引擎  dfmkit/dfm.py · 24 条</text>
 <rect x="660" y="186" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
 <text x="699.0" y="203" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">孔与环 7</text>
 <rect x="729" y="186" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
@@ -49,7 +49,7 @@
 <rect x="798" y="217" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
 <text x="837.0" y="234" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">2D 结构 2</text>
 <rect x="660" y="248" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
-<text x="699.0" y="265" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">铺铜间距 2</text>
+<text x="699.0" y="265" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">铺铜间距 3</text>
 <text x="662" y="300" font-size="11.5" fill="#5b6472">阈值全部外置档案（jlc-2l/4l-1oz + jlc-smt），</text>
 <text x="662" y="317" font-size="11.5" fill="#5b6472">每条附 _source 指向依据页；换厂只换 JSON</text>
 <line x1="932" y1="244" x2="948" y2="244" stroke="#8a929e" stroke-width="2" marker-end="url(#ar)"/>
@@ -81,13 +81,13 @@
 <text x="56" y="540.0" font-size="12" fill="#1c2321">2000 边合成铺铜 0.42 s（全遍历 7 s 量级）</text>
 <rect x="820" y="396" width="740" height="152" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
 <rect x="820" y="408" width="4" height="20" rx="2" fill="#1f5138" stroke="none" stroke-width="1"/>
-<text x="836" y="424" font-size="13.5" fill="#1f5138" font-weight="700">机制 2 · 铺铜 × 异网铜：不反推网络</text>
+<text x="836" y="424" font-size="13.5" fill="#1f5138" font-weight="700">机制 2 · 铺铜间距（线/盘/同层铜皮）：不反推网络</text>
 <line x1="834" y1="436" x2="1546" y2="436" stroke="#dfe3e0"/>
 <text x="836" y="458.0" font-size="12" fill="#1c2321">实测反推不成立：8 块铺铜与 0 个焊盘相触；4139 段线里 3849 段是铺铜描边</text>
 <text x="836" y="478.5" font-size="12" fill="#1c2321">判据：距离 = 0 → 连在一起（同网汇流；整段落在铜里 = 热焊盘辐条也算）不计间距</text>
 <text x="836" y="499.0" font-size="12" fill="#1c2321">0 &lt; 距离 &lt; 下限 → 没连上就说明是异网铜，间距必须够 → 报</text>
 <text x="836" y="519.5" font-size="12" fill="#1c2321">必须减半个线宽：10 mil 的线不减就差 0.127 mm = 一整条下限</text>
-<text x="836" y="540.0" font-size="12" fill="#1c2321">真数据：case1 到线 0.226 mm / 到盘 0.353 mm；case3 抓到 0.003 mm → FAIL</text>
+<text x="836" y="540.0" font-size="12" fill="#1c2321">真数据：case1 到线 0.226 / 到盘 0.353 / 同层铜皮 0.968 mm；case3 抓到 0.003 mm → FAIL</text>
 <rect x="40" y="566" width="740" height="152" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
 <rect x="40" y="578" width="4" height="20" rx="2" fill="#1f5138" stroke="none" stroke-width="1"/>
 <text x="56" y="594" font-size="13.5" fill="#1f5138" font-weight="700">机制 3 · 二次复核：差集，不是重算</text>
@@ -134,7 +134,7 @@
 <text x="730" y="928" font-size="12" fill="#b47000" font-weight="700">9 项</text>
 <text x="56" y="972" font-size="11" fill="#5b6472">注：两条数据链交叉验证 16/16 条规则同结论；另有 7 条为单边（贴装 / 2D 结构需位号，铺铜类需铜皮多边形）</text>
 <rect x="900" y="790" width="320" height="84" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
-<text x="916" y="824" font-size="21" fill="#1f5138" font-weight="700">23 条规则</text>
+<text x="916" y="824" font-size="21" fill="#1f5138" font-weight="700">24 条规则</text>
 <text x="916" y="846" font-size="11" fill="#5b6472">7 类阈值来源全部外置档案；DRC 一条都不查的有 9</text>
 <text x="916" y="863" font-size="11" fill="#5b6472"> 类</text>
 <rect x="1240" y="790" width="320" height="84" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>

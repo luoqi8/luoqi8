@@ -17,3 +17,4 @@ tmp/
 Thumbs.db
 debug.log
 .uws/
+docs/*.miora
