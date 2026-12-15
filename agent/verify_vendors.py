@@ -83,6 +83,12 @@ def render(rows, now):
     L.append('**汇总**：PASS %d / SKIP（无 key）%d / 其他 %d（共 %d 家预设）。'
              % (n_pass, n_skip, len(rows) - n_pass - n_skip, len(rows)))
     L.append('')
+    L.append('## 本机 DeepSeek 会话实测（非 api.deepseek.com 直连）')
+    L.append('')
+    L.append('模型 DeepSeek-V4.1-Flash（本机 WorkBuddy 会话）用同一任务经 MCP `tools/call` 真跑了 `dfm_scan`：'
+             '`FAIL 8 / WARN 4 / drc_blind 9` 指纹命中 → PASS；见 `agent/VERIFY-deepseek-local.md`'
+             '（由 `tools/make_verify_deepseek_local.py` 复跑生成；与上表"厂商 API 直连"分开记，不混算）。')
+    L.append('')
     L.append('## 协议层仿真验证（不依赖任何 key，CI 必跑）')
     L.append('')
     L.append('`python tests/run_agent_vendors.py`：本地起 HTTP mock 模拟三家协议的**真实回包形状**'

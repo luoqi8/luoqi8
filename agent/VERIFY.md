@@ -1,6 +1,6 @@
 # 多模型厂商验证记录（同一任务）
 
-- 生成时间：2026-12-15 23:03（本机；`python agent/verify_vendors.py` 可复跑）
+- 生成时间：2026-12-15 23:25（本机；`python agent/verify_vendors.py` 可复跑）
 - 同一任务：`请用 dfm_scan 检查这块板：dir=cases/case3/geometry，drc=cases/case3/drc.json，silk=cases/case3/gerber/Gerber_TopSilkscreenLayer.GTO。问：这块板能不能直接下单？给出 FAIL/WARN 数与 DRC 盲区，逐字引用工具返回的数字。`
 - 判定：模型必须真的调用 MCP 工具 `dfm_scan`，且工具结果含 `"fail": 8`、`"warn": 4`、`"drc_blind": 9`（case3 EDA 现行数字）才记 PASS；没 key 记 SKIP（不写成通过）。
 
@@ -21,6 +21,10 @@
 | ollama | openai | qwen2.5:7b | **SKIP** | - | - | 本地模型：设 DFM_VERIFY_LOCAL=1 后再测 |
 
 **汇总**：PASS 0 / SKIP（无 key）13 / 其他 0（共 13 家预设）。
+
+## 本机 DeepSeek 会话实测（非 api.deepseek.com 直连）
+
+模型 DeepSeek-V4.1-Flash（本机 WorkBuddy 会话）用同一任务经 MCP `tools/call` 真跑了 `dfm_scan`：`FAIL 8 / WARN 4 / drc_blind 9` 指纹命中 → PASS；见 `agent/VERIFY-deepseek-local.md`（由 `tools/make_verify_deepseek_local.py` 复跑生成；与上表"厂商 API 直连"分开记，不混算）。
 
 ## 协议层仿真验证（不依赖任何 key，CI 必跑）
 

@@ -11,6 +11,7 @@
 | `llm_agent.py` | 零依赖 Agent 驱动样例（urllib）：任意厂商 → 5 个 MCP 只读工具，换厂商只换配置 |
 | `verify_vendors.py` | 同一任务的**多厂商实测记录器** → 生成 `VERIFY.md`（无 key 如实写 SKIP） |
 | `VERIFY.md` | 验证记录（当前无 key：13 家全 SKIP + 协议层仿真结论；填 key 后复跑覆盖） |
+| `VERIFY-deepseek-local.md` | 本机 DeepSeek 会话实测（DeepSeek-V4.1-Flash 经 MCP `tools/call` 真跑 dfm_scan：FAIL 8/WARN 4/盲区 9 → PASS）；由 `tools/make_verify_deepseek_local.py` 生成 |
 
 ## 挂上（WorkBuddy）
 
