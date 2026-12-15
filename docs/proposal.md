@@ -31,7 +31,7 @@
 
 ## 2. 一句话与摘要
 
-**一句话**：EDA 自带的 DRC 保证电气正确，它保证不了能造出来；本工具把板厂与贴片工艺边界编码成 24 条可配置规则，与 DRC **并联**运行，用一份能点开、能定位、能照着改的报告回答"这块板下不下得了单"。
+**一句话**：EDA 自带的 DRC 保证电气正确，它保证不了能造出来；本工具把板厂与贴片工艺边界编码成 26 条可配置规则，与 DRC **并联**运行，用一份能点开、能定位、能照着改的报告回答"这块板下不下得了单"。
 
 **摘要（约 300 字，表单限 300 字时用这版）**：
 
@@ -45,7 +45,7 @@
 
 **一句话版（表单限 100 字时用这版）**：
 
-> 给 EDA 补上"能不能造出来"这一层：24 条工艺规则（制板 17 + 钢网/贴装 5 + 2D 结构 2）与 DRC 并联，五类 DRC 盲区全部可查，
+> 给 EDA 补上"能不能造出来"这一层：26 条工艺规则（制板 17 + 钢网/贴装 5 + 2D 结构 2）与 DRC 并联，五类 DRC 盲区全部可查，
 > 每条带坐标和改法；不绑定 EDA，任何 Gerber 包都能查。
 
 ## 3. 问题与依据
@@ -112,9 +112,9 @@
   同类命中时留 DRC 条、DFM 降级为 INFO 并标 `covered_by`，因此能给出「DRC 盲区」这个指标；
 - 输出：单文件 HTML（俯视图 + 定位 + 筛选联动）/ 检测台 / 命令行 / text·md·json。
 
-**24 条规则**（阈值全部外置，板材档 `jlc-2l/4l-1oz` + 装配档 `jlc-smt`，每条附官方来源）：
+**26 条规则**（阈值全部外置，板材档 `jlc-2l/4l-1oz` + 装配档 `jlc-smt`，每条附官方来源）：
 
-| 类别 | 规则（24 条） |
+| 类别 | 规则（26 条） |
 |---|---|
 | 孔 | 过孔内径、过孔焊环、过孔孔壁间距、插件孔焊环、无铜孔孔径、无铜孔掏铜、无铜孔落在铺铜里 |
 | 槽 | 槽孔槽宽 |
@@ -190,6 +190,7 @@
 | M7 成本与 2D 结构 | 成本粗估（面积+钻孔+工艺倍率+层数分档起步价，系数外置 `jlc-cost`；拼板利用率按 2D 规则阵列）+ 2D 结构（本体重叠、安装孔让位）；明标"不是报价"、3D 与报价明说不做 | `dfmkit/cost.py`、`tests/run_cost.py`、`docs/evidence.md` §15 |
 | M8 铺铜间距 | `pour_trace` / `pour_pad` / `pour_pour`：不反推网络（0=同网汇流不计，相接/嵌套=同一块铜，0<d<下限=异网不足），边索引两层（网格+水平带）+ 四倍扩张，网格版与逐边全遍历逐位等价 | `tests/run_pour_gap.py`、`docs/evidence.md` §16 |
 | M9 大规模压测 | 8×8/4 层 6464 焊盘 9.57 s、case2 6×6 8280 焊盘 0.52 s；4×4 平铺不变性（规则集+9 项实测逐位=单板） | `tools/bench.py --layers/--case`、`tests/run_scale.py`、`docs/evidence.md` §18 |
+| M11 补齐 ④⑤ | `electrical.json`→`trace_current`（IPC-2221 载流/温升）、`heights.json`→`comp_height`（限高）；`dfmkit/solve.py` 受限求解（枚举候选档→逐档评估→按残留/告警/成本选优→next `--fix`；口径：非通用多目标最优） | `tests/run_extra.py`、`docs/evidence.md` §20 |
 | M10 Agent 接入 | `dfmkit/mcp_server.py`（stdio JSON-RPC，5 只读工具，无写工程工具）+ `agent/skills/dfm-audit/SKILL.md` | `tests/run_mcp.py`、`agent/mcp.example.json`、`docs/evidence.md` §19 |
 
 当前实测（`python tests/run_cases.py`）：

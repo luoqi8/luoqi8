@@ -1516,6 +1516,119 @@ def run(data, caps, silk_path=None, tol_warn=0.0):
                              evidence=['安装孔按"无铜孔"认；让位值是 M2 铜柱头 Ø4.5 mm '
                                        '扣掉孔半径后的经验值（装配档案 mount_keepout）']))
 
+    # --- 电气载流（可选设计约束 electrical.json）：IPC-2221 线宽 vs 电流/温升 ---
+    # 原生 DRC 只查电气间距/连通，不回答"这根线过得了多大电流"。有电流约束时
+    # 按 IPC-2221 算所需线宽：I = k·ΔT^0.44·A^0.725，A = 线宽 × 铜厚（外层 k=0.048，
+    # 内层 k=0.024）。没有 electrical.json 就不出这条（报告头 notes 写"未查"）。
+    elec = data.get('electrical') or {}
+    ns = elec.get('nets') or {}
+    if ns:
+        oz = float(elec.get('copper_oz') or 1.0)
+        dt = float(elec.get('max_temp_rise_c') or 10.0)
+        t_mil = oz * 1.378                    # 1 oz 铜厚 = 1.378 mil
+        items = (list(ns.items()) if isinstance(ns, dict)
+                 else [(x.get('net'), x.get('current_a') or x.get('current')) for x in ns])
+        checked = 0
+        nbad = 0
+        we = None                              # (deficit_mm, -actual_mm), net, cls, actual_mm, req_mm, at, cur
+        for net, cur in items:
+            try:
+                cur = float(cur)
+            except (TypeError, ValueError):
+                continue
+            if not net or cur <= 0:
+                continue
+            for cls, kk, is_out in (('外层', 0.048, True), ('内层', 0.024, False)):
+                seg = [l for l in lines if l[4] == net and ((l[3] <= 2) == is_out)]
+                if not seg:
+                    continue
+                checked += 1
+                ls = min(seg, key=lambda l: l[2])
+                w_act = ls[2]
+                w_req = ((cur / (kk * (dt ** 0.44))) ** (1.0 / 0.725)) / t_mil
+                a_mm, r_mm = _mm(w_act), _mm(w_req)
+                if w_act < w_req:
+                    nbad += 1
+                deficit = r_mm - a_mm
+                if we is None or (deficit, -a_mm) > (we[0], we[1]):
+                    we = (deficit, -a_mm, net, cls, a_mm, r_mm, (ls[0][0], ls[0][1]), cur, w_req)
+        if checked == 0:
+            F.append(Finding('trace_current', '走线载流（IPC-2221）', 'dfm', 'info', 'elec',
+                             'electrical.json 列了 %d 个网络，但走线里没有匹配到它们的同层走线'
+                             '（%s，可能用铺铜走电或尚未布线）' % (len(items), '不判'),
+                             None, None, '',
+                             evidence=['铜厚 %.2f oz（%.3f mil），允许温升 %.0f K；'
+                                       'IPC-2221: I = k·ΔT^0.44·A^0.725，外层 k=0.048 / 内层 0.024'
+                                       % (oz, t_mil, dt)],
+                             count=len(items)))
+        else:
+            deficit, _na, net, cls, a_mm, r_mm, atxy, cur, w_req = we
+            sev = 'fail' if deficit > 0 else 'info'
+            bad = sev == 'fail'
+            nd = deficit if bad else None
+            head = ('最紧 %s（%s %.2f A，ΔT %.0f K）：实测线宽 %.3f mm（%.0f mil）%s需要 %.3f mm（%.1f mil）'
+                    % (net, cls, cur, dt, a_mm, a_mm / geom.MIL,
+                       ' < ' if bad else ' ≥ ', r_mm, w_req))
+            F.append(Finding('trace_current', '走线载流（IPC-2221）', 'dfm', sev, 'elec',
+                             head + '；共查 %d 个"网络×层"，%d 项不足' % (checked, nbad),
+                             a_mm, r_mm, '%s/%s' % (net, cls), at=[[atxy[0], atxy[1]]],
+                             need=nd,
+                             hint=_hint(nd, '把 %s 的%s走线从 %.1f mil 加宽到 ≥%.1f mil（约 +%s mil），'
+                                            '或把铜厚从 %.2f oz 加到 %.2f oz、或降低该网电流'
+                                        % (net, cls, a_mm / geom.MIL, w_req, _mil(nd), oz,
+                                           max(2.0, oz * 2))) if bad else '',
+                             evidence=['IPC-2221（外层 k=0.048 / 内层 k=0.024）：I = k·ΔT^0.44·A^0.725，'
+                                       'A=线宽×铜厚，1 oz=1.378 mil；电流/温升是 electrical.json 里的设计约束，'
+                                       '不是实测'],
+                             count=checked))
+
+    # --- 器件限高（可选设计约束 heights.json）：高度 vs 整机/工艺限高 ---
+    # 导出里没有器件高度（见 smt_scope），所以 3D 高度干涉与限高一直写"未查"。
+    # 一旦用户按 BOM/装配给出位号→高度、整机限高，这条就能把"哪些器件进不了壳 /
+    # 过不了回流炉高度上限"直接点名。没有 heights.json 就不出这条（notes 写"未查"）。
+    hm = data.get('heights') or {}
+    hmap = hm.get('heights') or hm.get('comp_heights') or {}
+    limit_h = hm.get('max_height_mm')
+    if hmap or limit_h is not None:
+        matched, miss = 0, []
+        wh = None                              # (deficit_or_height, comp, h)
+        for c in comps:
+            if c['d'] in hmap:
+                matched += 1
+                h = float(hmap[c['d']])
+                val = (h - float(limit_h)) if limit_h is not None else h
+                if wh is None or val > wh[0]:
+                    wh = (val, c, h)
+        for ref in hmap:
+            if not any(c['d'] == ref for c in comps):
+                miss.append(ref)
+        if wh is not None:
+            val, c, h = wh
+            sev = 'fail' if (limit_h is not None and h > float(limit_h)) else 'info'
+            bad = sev == 'fail'
+            nd = (h - float(limit_h)) if bad else None
+            F.append(Finding('comp_height', '器件限高（3D 高度）', 'dfm', sev, 'place',
+                             '最高 %s：%.2f mm%s%s'
+                             % (c['d'], h,
+                                (' > 限高 %.2f mm' % float(limit_h)) if bad
+                                else ('（限高 %.2f mm 内）' % float(limit_h)
+                                      if limit_h is not None else '（heights.json 未给整机限高，只留档）'),
+                                ('；另有 %d 个位号在 heights.json 里但板上没找到：%s'
+                                 % (len(miss), '、'.join(miss[:6]))) if miss else ''),
+                             h, None if limit_h is None else float(limit_h), c['d'],
+                             at=[[(c['x0'] + c['x1']) / 2.0, (c['y0'] + c['y1']) / 2.0]],
+                             need=nd,
+                             hint=_hint(nd, '把 %s 换低矮封装或挪到低区：高度 %.2f mm 降到 ≤%.2f mm'
+                                        % (c['d'], h, float(limit_h))) if bad else '',
+                             evidence=['高度来自 heights.json（BOM/装配），整机限高 max_height_mm；'
+                                       '2D 本体互叠已单独检查，3D 侧对形干涉仍需外壳/支架模型'],
+                             count=matched))
+        elif miss:
+            F.append(Finding('comp_height', '器件限高（3D 高度）', 'dfm', 'info', 'place',
+                             'heights.json 的 %d 个位号在板上一个都没匹配到（%s）'
+                             % (len(miss), '、'.join(miss[:6])),
+                             None, None, '', evidence=['按位号匹配器件包围盒'], count=len(miss)))
+
     # --- 钢网与贴装的检查范围（明说查了什么、没查什么） ---
     # 和 inner_scope 同一个原则：报告里必须能读出"这行结论覆盖到哪"。
     # 缺数据时不是静默少几条，而是留一行写着为什么没查。

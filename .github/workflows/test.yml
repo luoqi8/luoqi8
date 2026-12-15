@@ -52,6 +52,8 @@ jobs:
         run: python tests/run_mcp.py
       - name: 多模型厂商驱动（3 协议族 mock：tools 定义/鉴权头/同一任务工具指纹/13 家预设/错误路径）
         run: python tests/run_agent_vendors.py
+      - name: 补齐 ④⑤（可选载流/限高 + 受限方案求解器：逐档对照/选优/边界口径）
+        run: python tests/run_extra.py
       - name: 全流程出报告（HTML 应含板框图元）
         run: |
           python run.py --case case3 --out /tmp/out3

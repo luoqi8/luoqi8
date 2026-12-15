@@ -47,8 +47,16 @@ def load_data(d):
     lines = [((l['x1'], l['y1']), (l['x2'], l['y2']), l['w'], l['layer'], l.get('net') or '')
              for l in bf['lines']]
     out = geom.outline_bbox(bf['outline'][0])
-    return {'pads': pads, 'vias': vias, 'lines': lines, 'out': out,
+    data = {'pads': pads, 'vias': vias, 'lines': lines, 'out': out,
             'outline': bf['outline'], 'dropped_vias': dropped}
+    # 可选设计约束（不是 EDA 导出的一部分，由用户/前端放进几何目录）：
+    #   electrical.json：网络电流/允许温升 → 走线载流（IPC-2221）检查
+    #   heights.json   ：器件高度/整机限高 → 器件限高检查
+    for key, fn in (('electrical', 'electrical.json'), ('heights', 'heights.json')):
+        fp = os.path.join(d, fn)
+        if os.path.exists(fp):
+            data[key] = geom.load(fp)
+    return data
 
 
 def main(argv=None):

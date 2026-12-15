@@ -8,7 +8,7 @@
 <rect x="0" y="0" width="1600" height="96" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
 <line x1="0" y1="96" x2="1600" y2="96" stroke="#dfe3e0"/>
 <text x="40" y="52" font-size="27" fill="#1c2321" font-weight="700">DFM Agent · 技术图</text>
-<text x="40" y="78" font-size="13.5" fill="#5b6472">与原生 DRC 并联的可制造性检查 —— 24 条工艺规则 · 两条独立数据链 · 二次复核与受限修复闭环</text>
+<text x="40" y="78" font-size="13.5" fill="#5b6472">与原生 DRC 并联的可制造性检查 —— 26 条工艺规则 · 两条独立数据链 · 二次复核与受限修复闭环</text>
 <rect x="1281.04" y="32" width="278.96" height="32" rx="16" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
 <text x="1420.52" y="53" font-size="12" fill="#5b6472" text-anchor="middle">python tests/run_cases.py 退出码即结论</text>
 <rect x="1161.04" y="32" width="110" height="32" rx="16" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
@@ -35,7 +35,7 @@
 <text x="358" y="278.0" font-size="11.8" fill="#1c2321">同刻 24×（1.51 s vs 35.72 s）</text>
 <line x1="628" y1="244" x2="644" y2="244" stroke="#8a929e" stroke-width="2" marker-end="url(#ar)"/>
 <rect x="648" y="146" width="280" height="196" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
-<text x="662" y="172" font-size="13.5" fill="#1f5138" font-weight="700">规则引擎  dfmkit/dfm.py · 24 条</text>
+<text x="662" y="172" font-size="13.5" fill="#1f5138" font-weight="700">规则引擎  dfmkit/dfm.py · 26 条</text>
 <rect x="660" y="186" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
 <text x="699.0" y="203" font-size="11.5" fill="#1f5138" font-weight="600" text-anchor="middle">孔与环 7</text>
 <rect x="729" y="186" width="78" height="26" rx="13" fill="#eef4f0" stroke="#c9dbd1" stroke-width="1"/>
@@ -134,7 +134,7 @@
 <text x="730" y="928" font-size="12" fill="#b47000" font-weight="700">9 项</text>
 <text x="56" y="972" font-size="11" fill="#5b6472">注：两条数据链交叉验证 16/16 条规则同结论；另有 7 条为单边（贴装 / 2D 结构需位号，铺铜类需铜皮多边形）</text>
 <rect x="900" y="790" width="320" height="84" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
-<text x="916" y="824" font-size="21" fill="#1f5138" font-weight="700">24 条规则</text>
+<text x="916" y="824" font-size="21" fill="#1f5138" font-weight="700">26 条规则</text>
 <text x="916" y="846" font-size="11" fill="#5b6472">7 类阈值来源全部外置档案；DRC 一条都不查的有 9</text>
 <text x="916" y="863" font-size="11" fill="#5b6472"> 类</text>
 <rect x="1240" y="790" width="320" height="84" rx="8" fill="#fff" stroke="#dfe3e0" stroke-width="1"/>
@@ -162,6 +162,6 @@
 <text x="836" y="1114" font-size="11.8" fill="#1c2321">· 网络反推不成立就换判据（0 距离判据不需要网络名）；不猜、不假装知道</text>
 <text x="836" y="1134" font-size="11.8" fill="#1c2321">· 口径变化（换档案/换数据源/换板框）直接判「不可比」，不把换判据说成修好了</text>
 <line x1="40" y1="1196" x2="1560" y2="1196" stroke="#dfe3e0"/>
-<text x="40" y="1218" font-size="11.5" fill="#5b6472">证据链 docs/evidence.md §1–§19 · 回归 14 套 tests/ · MCP：python -m dfmkit.mcp_server（5 个只读工具）</text>
+<text x="40" y="1218" font-size="11.5" fill="#5b6472">证据链 docs/evidence.md §1–§20 · 回归 16 套 tests/ · MCP：python -m dfmkit.mcp_server（5 个只读工具）</text>
 <text x="1560" y="1218" font-size="11.5" fill="#5b6472" text-anchor="end">单文件 HTML · 零外部依赖 · 可离线复现</text>
 </svg>

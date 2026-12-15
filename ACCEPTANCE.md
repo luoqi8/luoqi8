@@ -22,7 +22,7 @@
 | 立项目标 | 判定方式 | 实测 | 状态 |
 |---|---|---|---|
 | 接入 EDA 工程数据，非模拟 | `tools/` 脚本产出 + `cases/` 原始 JSON | 3 个真实工程（含 1 个人为改坏），导出可复现 | ✅ |
-| 识别板厂工艺边界违规 | 24 条规则，阈值外置在档案（板材档 + 装配档） | 见 README §4 | ✅ |
+| 识别板厂工艺边界违规 | 26 条规则，阈值外置在档案（板材档 + 装配档） | 见 README §4 | ✅ |
 | 与原生 DRC 并联而非替代 | `merge.py` 按类别合并，重复项降级 | case3：7 类缺陷中 3 类 DRC 亦报、5 类为盲区 | ✅ |
 | 定位到具体对象 | 每条 Finding 带位号/坐标 | 如 `D1.1, J1.1, J1.2, J1.3, J2.2, SW1.4`；铜皮级指名到块（`铺铜区 #1（底层，1003.1 mm²）`） | ✅ |
 | 工艺可切换 | `profiles/*.json`（板材档与装配档分开，装配档自动叠加） | 双层↔四层档：case1 WARN 8→6、case2 WARN 5→3；钢网厚度换成 0.12 mm 时面积比/宽厚比随之收紧 | ✅ |
@@ -63,6 +63,8 @@
 | 规模更大也能跑：多层/大板/误报不变量 | `tools/bench.py --layers 4` + `tests/run_scale.py` | 8×8 4 层 6464 焊盘/43968 段 9.57 s；case2 6×6 4 层 8280 焊盘 0.52 s；4×4 全遍历对照 32×；**case4 4×4 从 3.88 s（63.7×）修到 1.05 s（焊盘 16×）；带位号（4096 器件）从 12.9 s 修到 1.34 s（21.7×）**——`_SegGrid` 邻域 + 过孔 x 排序剪枝 + `comp_gap/comp_overlap/tht_smd_gap` x 开窗扫描，9+7 组数据与优化前逐位相同；平铺 4×4 后规则集合与实测值与单板**逐位相同**（跨副本误报不了） | ✅ |
 | 面向 AI Agent 的标准接入（MCP + Skill） | `python -m dfmkit.mcp_server` + `tests/run_mcp.py` | stdio JSON-RPC：initialize/tools/list/tools/call；5 个只读工具；EDA 与 Gerber 两条链；复核 noop/不可比；修复计划只算不写；四类错误路径；18 项断言进 CI | ✅ |
 | 多模型厂商兼容（同一任务实测记录） | `agent/providers.json` + `llm_agent.py` + `verify_vendors.py` + `tests/run_agent_vendors.py` | 13 家预设 / 3 协议族（openai 兼容 11、anthropic、gemini）；本地 mock 三家协议真实回包形状，同一任务两轮闭环（dfm_scan 命中 FAIL 8 / WARN 4 / drc_blind 9）13 家全过；真实 API 记录器按 key 逐家写 `agent/VERIFY.md`（无 key 如实 SKIP） | ✅ |
+| 电气载流/器件限高（可选数据规则） | `electrical.json` / `heights.json` + `tests/run_extra.py` | VBUS 20mil@2A→需 30.8mil FAIL；U3 9.5mm>限高 5mm FAIL；无数据 notes 写未查、不出规则；旧 4 案例计数不变（规则 24 核心 + 2 可选=26） | ✅ |
+| 受限方案求解（④⑤缩口径补强） | `python -m dfmkit.solve` + `tests/run_extra.py` | 枚举候选工艺档→逐档评估→按(残留 DFM fail, 告警, 成本粗估)选优→solve.md/json+next --fix；case3 唯一档、可自动修 2、残留 3；2 档对照测试选中放宽档；口径写明"不是通用多目标最优" | ✅ |
 | 索引不改变结论 | 同上：200 条随机线段 + 600 个随机点 | 网格版 `seg_gap`/`contains` 与逐边全遍历/`poly_contains` 逐位相同（含多边形缺口）；case1 全量规则 0.62 s（全遍历 7 s 量级） | ✅ |
 | 成本粗估有刻度、标口径 | `tests/run_cost.py`：手算拼板 + 单调性 + 托底 | 41.9×34.3 在 200×150 面板 15 片/81%（与手算一致）；四层 ¥30 > 双层 ¥8；小孔钻孔 ×1.8、3mil 细线板费 ×1.35；小板明说"起步价托底"；报告四处（text/md/json/html）都标"不是报价" | ✅ |
 

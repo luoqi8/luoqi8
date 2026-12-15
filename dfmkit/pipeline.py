@@ -55,6 +55,13 @@ def analyse(gdir, drc_path=None, silk=None, name='project', profile=None,
             # 结果 run.py --gerber 比检测台上传少报一条"丝印压焊盘"（6 vs 7）。
             silk = data.get('silk_path')
 
+    if not data.get('electrical'):
+        notes.append('数据不全：未提供 electrical.json（各网络电流 / 允许温升）→ 走线载流/温升未检查'
+                     '（electrical.json 是设计约束，不是 EDA 导出字段）')
+    if not data.get('heights'):
+        notes.append('数据不全：未提供 heights.json（器件高度 / 整机限高）→ 器件限高与 3D 高度干涉未检查'
+                     '（导出无高度字段，需 BOM/装配给）')
+
     # 工艺档：调用方指定了就照办；没指定就按层数挑（内层数决定是双层还是多层）
     n_inner = len(dfm.inner_layers(data))
     if not profile:
