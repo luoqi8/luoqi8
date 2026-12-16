@@ -1,0 +1,354 @@
+[
+ {
+  "slug": "8cvishnupriya-hash__esp32c3-wearable-p",
+  "repo": "8cvishnupriya-hash__esp32c3-wearable-ppg",
+  "source_path": "esp32c3-wearable-ppg-HEAD\\fabrication\\gerbers.zip",
+  "kind": "zip",
+  "files": 11,
+  "note": "https://github.com/8cvishnupriya-hash__esp32c3-wearable-ppg (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "Aria-Watch__Aria-Watch-Borino-PCB",
+  "repo": "Aria-Watch__Aria-Watch-Borino-PCB",
+  "source_path": "Aria-Watch-Borino-PCB-HEAD\\production\\borino-v0.5-gerber.zip",
+  "kind": "zip",
+  "files": 11,
+  "note": "https://github.com/Aria-Watch__Aria-Watch-Borino-PCB (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "DuPAL-PAL-DUmper__DuPAL_Board__b1",
+  "repo": "DuPAL-PAL-DUmper__DuPAL_Board",
+  "source_path": "DuPAL_Board-HEAD\\board\\DuPal_DIP\\gerbers\\rev_0.zip",
+  "kind": "zip",
+  "files": 10,
+  "note": "https://github.com/DuPAL-PAL-DUmper__DuPAL_Board (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "DuPAL-PAL-DUmper__DuPAL_Board__b2",
+  "repo": "DuPAL-PAL-DUmper__DuPAL_Board",
+  "source_path": "DuPAL_Board-HEAD\\board\\DuPal_V3\\gerbers\\rev_1.zip",
+  "kind": "zip",
+  "files": 14,
+  "note": "https://github.com/DuPAL-PAL-DUmper__DuPAL_Board (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "MKme__ESP32",
+  "repo": "MKme__ESP32",
+  "source_path": "ESP32-HEAD\\ESP-WROOM-32\\Breakout Board\\ESP32 WROOM-32 Breakout MKME.ORG\\gerbers\\ESP32 WROOM-32 Breakout MKME.ORG-B_Cu.zip",
+  "kind": "zip",
+  "files": 11,
+  "note": "https://github.com/MKme__ESP32 (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "Mahfuz-Sarker136__ESP32-S3-Custom-Hard",
+  "repo": "Mahfuz-Sarker136__ESP32-S3-Custom-Hardware-Development-Board-with-Integrated-Si7021-Sensor",
+  "source_path": "ESP32-S3-Custom-Hardware-Development-Board-with-Integrated-Si7021-Sensor-HEAD\\Gerber.zip",
+  "kind": "zip",
+  "files": 14,
+  "note": "https://github.com/Mahfuz-Sarker136__ESP32-S3-Custom-Hardware-Development-Board-with-Integrated-Si7021-Sensor (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "Prateek-elec__esp-devboard-prateek",
+  "repo": "Prateek-elec__esp-devboard-prateek",
+  "source_path": "esp-devboard-prateek-HEAD\\fabrication\\esp32-c3-devboard-gerbers.zip",
+  "kind": "zip",
+  "files": 16,
+  "note": "https://github.com/Prateek-elec__esp-devboard-prateek (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "Sh4rk-glitch__EGKey__b1",
+  "repo": "Sh4rk-glitch__EGKey",
+  "source_path": "EGKey-HEAD\\EGKey Main File\\pcbs\\EGKeyGerb.zip",
+  "kind": "zip",
+  "files": 12,
+  "note": "https://github.com/Sh4rk-glitch__EGKey (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "Sh4rk-glitch__EGKey__b2",
+  "repo": "Sh4rk-glitch__EGKey",
+  "source_path": "EGKey-HEAD\\pcbs\\EGKeyGerb.zip",
+  "kind": "zip",
+  "files": 12,
+  "note": "https://github.com/Sh4rk-glitch__EGKey (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "Shahvlsi687__Industrial-ESP32-IoT-Cont",
+  "repo": "Shahvlsi687__Industrial-ESP32-IoT-Controller-PCB",
+  "source_path": "Industrial-ESP32-IoT-Controller-PCB-HEAD",
+  "kind": "dir",
+  "files": 14,
+  "note": "https://github.com/Shahvlsi687__Industrial-ESP32-IoT-Controller-PCB (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "Shreyasnu7__esp32-kicad-sensor-board__b1",
+  "repo": "Shreyasnu7__esp32-kicad-sensor-board",
+  "source_path": "esp32-kicad-sensor-board-HEAD\\cold-room-node\\fabrication\\cold-room-node_gerbers.zip",
+  "kind": "zip",
+  "files": 12,
+  "note": "https://github.com/Shreyasnu7__esp32-kicad-sensor-board (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "Shreyasnu7__esp32-kicad-sensor-board__b2",
+  "repo": "Shreyasnu7__esp32-kicad-sensor-board",
+  "source_path": "esp32-kicad-sensor-board-HEAD\\cold-room-node\\fabrication\\gerbers",
+  "kind": "dir",
+  "files": 12,
+  "note": "https://github.com/Shreyasnu7__esp32-kicad-sensor-board (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "arm-n__esp32-s3-testboard",
+  "repo": "arm-n__esp32-s3-testboard",
+  "source_path": "esp32-s3-testboard-HEAD\\gerber",
+  "kind": "dir",
+  "files": 14,
+  "note": "https://github.com/arm-n__esp32-s3-testboard (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "electrified__rc2014-82c55-ide",
+  "repo": "electrified__rc2014-82c55-ide",
+  "source_path": "rc2014-82c55-ide-HEAD\\gerbers",
+  "kind": "dir",
+  "files": 10,
+  "note": "https://github.com/electrified__rc2014-82c55-ide (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "electrified__rc2014-ym2149",
+  "repo": "electrified__rc2014-ym2149",
+  "source_path": "rc2014-ym2149-HEAD\\gerbers\\rc2014-ym2149-gerbers.zip",
+  "kind": "zip",
+  "files": 9,
+  "note": "https://github.com/electrified__rc2014-ym2149 (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "embed108__ESP32-Battery-Sensor-Board",
+  "repo": "embed108__ESP32-Battery-Sensor-Board",
+  "source_path": "ESP32-Battery-Sensor-Board-HEAD\\Gerber_Assignment.zip",
+  "kind": "zip",
+  "files": 12,
+  "note": "https://github.com/embed108__ESP32-Battery-Sensor-Board (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "fm4dd__picon-one-hw",
+  "repo": "fm4dd__picon-one-hw",
+  "source_path": "picon-one-hw-HEAD\\picon-one-gerber-v10a.zip",
+  "kind": "zip",
+  "files": 11,
+  "note": "https://github.com/fm4dd__picon-one-hw (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "gonzho000__chpc",
+  "repo": "gonzho000__chpc",
+  "source_path": "chpc-HEAD\\CHPC_v1.3_PCB_Gerber.zip",
+  "kind": "zip",
+  "files": 11,
+  "note": "https://github.com/gonzho000__chpc (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "harsh-hw-dev__PCB_DESIGN_ALTIUM__b1",
+  "repo": "harsh-hw-dev__PCB_DESIGN_ALTIUM",
+  "source_path": "PCB_DESIGN_ALTIUM-HEAD\\FR120N\\Project Outputs for FR120N_MOSFET",
+  "kind": "dir",
+  "files": 10,
+  "note": "https://github.com/harsh-hw-dev__PCB_DESIGN_ALTIUM (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "harsh-hw-dev__PCB_DESIGN_ALTIUM__b2",
+  "repo": "harsh-hw-dev__PCB_DESIGN_ALTIUM",
+  "source_path": "PCB_DESIGN_ALTIUM-HEAD\\RP2040_DEV\\GERBER FILE\\Project Outputs for RP_2040_Dev",
+  "kind": "dir",
+  "files": 11,
+  "note": "https://github.com/harsh-hw-dev__PCB_DESIGN_ALTIUM (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "iamhabban-blip__airnode-s3__b1",
+  "repo": "iamhabban-blip__airnode-s3",
+  "source_path": "airnode-s3-HEAD\\fab\\airnode-gerbers.zip",
+  "kind": "zip",
+  "files": 12,
+  "note": "https://github.com/iamhabban-blip__airnode-s3 (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "iamhabban-blip__airnode-s3__b2",
+  "repo": "iamhabban-blip__airnode-s3",
+  "source_path": "airnode-s3-HEAD\\fab\\gerbers",
+  "kind": "dir",
+  "files": 12,
+  "note": "https://github.com/iamhabban-blip__airnode-s3 (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "jlcjak__sonic_camera__b1",
+  "repo": "jlcjak__sonic_camera",
+  "source_path": "sonic_camera-HEAD\\mfg\\main\\soniccam_main_gerbers.zip",
+  "kind": "zip",
+  "files": 18,
+  "note": "https://github.com/jlcjak__sonic_camera (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "jlcjak__sonic_camera__b2",
+  "repo": "jlcjak__sonic_camera",
+  "source_path": "sonic_camera-HEAD\\mfg\\main\\gerbers",
+  "kind": "dir",
+  "files": 18,
+  "note": "https://github.com/jlcjak__sonic_camera (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "kanishqtanwar35-hub__esp32s3-usb-imu-b",
+  "repo": "kanishqtanwar35-hub__esp32s3-usb-imu-board",
+  "source_path": "esp32s3-usb-imu-board-HEAD\\hardware\\fabrication\\gerbers",
+  "kind": "dir",
+  "files": 10,
+  "note": "https://github.com/kanishqtanwar35-hub__esp32s3-usb-imu-board (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "kishore2797__esp32-voice-relay-kicad__b1",
+  "repo": "kishore2797__esp32-voice-relay-kicad",
+  "source_path": "esp32-voice-relay-kicad-HEAD\\phase1\\fab\\voice_switch_phase1_gerbers.zip",
+  "kind": "zip",
+  "files": 26,
+  "note": "https://github.com/kishore2797__esp32-voice-relay-kicad (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "kishore2797__esp32-voice-relay-kicad__b2",
+  "repo": "kishore2797__esp32-voice-relay-kicad",
+  "source_path": "esp32-voice-relay-kicad-HEAD\\phase2\\fab\\voice_switch_phase2_gerbers.zip",
+  "kind": "zip",
+  "files": 24,
+  "note": "https://github.com/kishore2797__esp32-voice-relay-kicad (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "krishnaverma24__CUSTOM-4-LAYER-ESP32",
+  "repo": "krishnaverma24__CUSTOM-4-LAYER-ESP32",
+  "source_path": "CUSTOM-4-LAYER-ESP32-HEAD\\Gerber_ESP32-TUTORIAL-4-LAYER_PCB_ESP32-TUTORIAL-4-LAYER_2026-07-06.zip",
+  "kind": "zip",
+  "files": 14,
+  "note": "https://github.com/krishnaverma24__CUSTOM-4-LAYER-ESP32 (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "limingjie__MJs-PCB-Ruler",
+  "repo": "limingjie__MJs-PCB-Ruler",
+  "source_path": "MJs-PCB-Ruler-HEAD\\MJ's PCB Ruler - Gerber.zip",
+  "kind": "zip",
+  "files": 12,
+  "note": "https://github.com/limingjie__MJs-PCB-Ruler (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "mbeayou__esp32-hifi-bluetooth-speaker-",
+  "repo": "mbeayou__esp32-hifi-bluetooth-speaker-pcb-board",
+  "source_path": "esp32-hifi-bluetooth-speaker-pcb-board-HEAD",
+  "kind": "dir",
+  "files": 12,
+  "note": "https://github.com/mbeayou__esp32-hifi-bluetooth-speaker-pcb-board (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "meet-aule__aule-hw",
+  "repo": "meet-aule__aule-hw",
+  "source_path": "aule-hw-HEAD\\hardware\\fab\\esp32-audio-module-gerbers.zip",
+  "kind": "zip",
+  "files": 14,
+  "note": "https://github.com/meet-aule__aule-hw (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "moksh-pcb-design__ESP32-WROOM-32-Devel",
+  "repo": "moksh-pcb-design__ESP32-WROOM-32-Development-Board-4Layer",
+  "source_path": "ESP32-WROOM-32-Development-Board-4Layer-HEAD\\Manufacturing_Files\\GERBER_FILE.zip",
+  "kind": "zip",
+  "files": 11,
+  "note": "https://github.com/moksh-pcb-design__ESP32-WROOM-32-Development-Board-4Layer (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "neogeodev__NeoChips__b1",
+  "repo": "neogeodev__NeoChips",
+  "source_path": "NeoChips-HEAD\\NEO-244\\NEO-244_A - CADCAM.ZIP",
+  "kind": "zip",
+  "files": 10,
+  "note": "https://github.com/neogeodev__NeoChips (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "neogeodev__NeoChips__b2",
+  "repo": "neogeodev__NeoChips",
+  "source_path": "NeoChips-HEAD\\NEO-257\\NEO-257A.ZIP",
+  "kind": "zip",
+  "files": 8,
+  "note": "https://github.com/neogeodev__NeoChips (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "openhp__HeatPumpController",
+  "repo": "openhp__HeatPumpController",
+  "source_path": "HeatPumpController-HEAD\\Valden_HeatPumpController_Gerber.zip",
+  "kind": "zip",
+  "files": 11,
+  "note": "https://github.com/openhp__HeatPumpController (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "pablov55__Beginner-s-Guide-to-KiCad",
+  "repo": "pablov55__Beginner-s-Guide-to-KiCad",
+  "source_path": "Beginner-s-Guide-to-KiCad-HEAD\\tutorial file",
+  "kind": "dir",
+  "files": 11,
+  "note": "https://github.com/pablov55__Beginner-s-Guide-to-KiCad (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "pphughes__dktronics",
+  "repo": "pphughes__dktronics",
+  "source_path": "dktronics-HEAD\\Gerber.zip",
+  "kind": "zip",
+  "files": 5,
+  "note": "https://github.com/pphughes__dktronics (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "ragavi05052006__ESP32-IoT-Sensor-Board",
+  "repo": "ragavi05052006__ESP32-IoT-Sensor-Board-KiCad",
+  "source_path": "ESP32-IoT-Sensor-Board-KiCad-HEAD",
+  "kind": "dir",
+  "files": 9,
+  "note": "https://github.com/ragavi05052006__ESP32-IoT-Sensor-Board-KiCad (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "sentairanger__ESP32-Controller",
+  "repo": "sentairanger__ESP32-Controller",
+  "source_path": "ESP32-Controller-HEAD\\esp32_2.zip",
+  "kind": "zip",
+  "files": 8,
+  "note": "https://github.com/sentairanger__ESP32-Controller (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "sidoh__espmh_pcb",
+  "repo": "sidoh__espmh_pcb",
+  "source_path": "espmh_pcb-HEAD\\gerber",
+  "kind": "dir",
+  "files": 7,
+  "note": "https://github.com/sidoh__espmh_pcb (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "tjko__tiny-picoprobe",
+  "repo": "tjko__tiny-picoprobe",
+  "source_path": "tiny-picoprobe-HEAD\\kerbers\\tiny-picoprobe-v1.1.zip",
+  "kind": "zip",
+  "files": 14,
+  "note": "https://github.com/tjko__tiny-picoprobe (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "transistorfet__computie__b1",
+  "repo": "transistorfet__computie",
+  "source_path": "computie-HEAD\\hardware\\68k-SBC\\revisions\\68kBoard-rev0.zip",
+  "kind": "zip",
+  "files": 10,
+  "note": "https://github.com/transistorfet__computie (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "transistorfet__computie__b2",
+  "repo": "transistorfet__computie",
+  "source_path": "computie-HEAD\\hardware\\68k-SMT\\revisions\\68k-SMT-rev1.zip",
+  "kind": "zip",
+  "files": 10,
+  "note": "https://github.com/transistorfet__computie (HEAD 抓取于 2026-12-16)"
+ },
+ {
+  "slug": "transistorfet__z280",
+  "repo": "transistorfet__z280",
+  "source_path": "z280-HEAD\\hardware\\Z280-SBC\\revisions\\Z280-SBC-rev1.zip",
+  "kind": "zip",
+  "files": 14,
+  "note": "https://github.com/transistorfet__z280 (HEAD 抓取于 2026-12-16)"
+ }
+]

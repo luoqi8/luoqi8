@@ -209,8 +209,15 @@ def load_package(path, use_bottom=True):
     """
     roles = gerber.read_package(path)
     notes = []
-    if 'top_copper' not in roles:
-        raise ValueError('包里没找到顶层铜层（.GTL / F_Cu）—— 至少要有铜层才能检查')
+    if 'top_copper' not in roles and 'bot_copper' not in roles:
+        raise ValueError('包里没找到铜层（.GTL/.GBL / F_Cu/B_Cu）—— 至少要有铜层才能检查')
+    # 单面板（只有底层铜、没有顶层铜）：真实开源板验证里遇到的（dktronics 键盘）
+    # 以前一律按"缺顶层铜"拒收。这里把底层当主层处理，并在 notes 里写明口径。
+    single_bottom = 'top_copper' not in roles
+    prim_lay = 2 if single_bottom else 1
+    prim = roles.get('top_copper') or roles['bot_copper']
+    if single_bottom:
+        notes.append('单面板（仅底层铜、无顶层铜）：焊盘/走线/开窗按底层处理；顶层铜相关判定不适用')
 
     # ---- 板框 ----
     out_mm = None
@@ -223,7 +230,7 @@ def load_package(path, use_bottom=True):
             out_mm = (min(xs), min(ys), max(xs), max(ys))
     if out_mm is None:
         notes.append('包里没有板框层（.GKO），板边相关规则（edge_copper）无法检查')
-        L = gerber.parse_gerber(roles['top_copper'])
+        L = gerber.parse_gerber(prim)
         bb = L.bbox()
         out_mm = bb if bb else (0.0, 0.0, 0.0, 0.0)
 
@@ -250,8 +257,8 @@ def load_package(path, use_bottom=True):
         else:
             rest_pth.append(h)
 
-    # ---- 顶层铜 ----
-    top = gerber.parse_gerber(roles['top_copper'])
+    # ---- 顶层铜（单面板时主层 = 底层铜）----
+    top = gerber.parse_gerber(prim)
     pours = []
     for n in top.note:
         notes.append('顶层铜：' + n)
@@ -261,8 +268,9 @@ def load_package(path, use_bottom=True):
     # 早期只取了 flash，结果一半焊盘匹配不到开窗、退回默认 2 mil 近似，
     # 阻焊桥直接算出负值。region 取包围盒即可——算桥宽只需要边到边距离。
     opens = []
-    if 'top_mask' in roles:
-        m = gerber.parse_gerber(roles['top_mask'])
+    _mask_role = 'top_mask' if 'top_mask' in roles else ('bot_mask' if single_bottom and 'bot_mask' in roles else None)
+    if _mask_role:
+        m = gerber.parse_gerber(roles[_mask_role])
         for f in m.flashes:
             opens.append({'x': f['x'], 'y': f['y'], 'w': f['w'], 'h': f['h']})
         for (x0, y0, x1, y1) in m.regions:
@@ -320,33 +328,33 @@ def load_package(path, use_bottom=True):
                 pads.append({'x': x * MM2MIL, 'y': y * MM2MIL,
                              'pad': _shape_of(f),
                              'hole': ['SLOT', sh['d'] * MM2MIL, sh['slot'] * MM2MIL],
-                             'metal': True, 'rot': 0, 'layer': 1,
+                             'metal': True, 'rot': 0, 'layer': prim_lay,
                              'net': '', 'num': 'P%d' % len(pads), 'd': ''})
                 continue
             ph = _near(rest_pth, x, y, used_pth)
             if ph is not None:
                 pads.append({'x': x * MM2MIL, 'y': y * MM2MIL,
                              'pad': _shape_of(f), 'hole': ['ROUND', ph['d'] * MM2MIL],
-                             'metal': True, 'rot': 0, 'layer': 1, 'net': '',
+                             'metal': True, 'rot': 0, 'layer': prim_lay, 'net': '',
                              'num': 'P%d' % len(pads), 'd': ''})
                 continue
             nh = _near(npth_h, x, y, used_npth)
             pads.append({'x': x * MM2MIL, 'y': y * MM2MIL,
                          'pad': _shape_of(f),
                          'hole': ['ROUND', nh['d'] * MM2MIL] if nh else None,
-                         'metal': nh is None, 'rot': 0, 'layer': 1, 'net': '',
+                         'metal': nh is None, 'rot': 0, 'layer': prim_lay, 'net': '',
                          'num': 'P%d' % len(pads), 'd': ''})
 
     if macro_hits:
         notes.append('顶层铜有 %d 个 aperture 宏焊盘，尺寸按包围盒近似' % macro_hits)
 
     # ---- 走线 ----
-    lines, pour = _collect_lines(top, 1)
-    pours += _build_pours(top, 1, pour)
+    lines, pour = _collect_lines(top, prim_lay)
+    pours += _build_pours(top, prim_lay, pour)
     if pour:
         notes.append('顶层铜有 %d 段是铺铜轮廓描边：算间距时算铜，但不计入"最细线宽"'
                      % len(pour))
-    if use_bottom and 'bot_copper' in roles:
+    if use_bottom and 'bot_copper' in roles and not single_bottom:
         bot = gerber.parse_gerber(roles['bot_copper'])
         if bot.regions:
             # 以前这里写的是"已跳过"：那时铺铜没有身份，只能丢掉多边形、留描边。

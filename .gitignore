@@ -18,3 +18,8 @@ Thumbs.db
 debug.log
 .uws/
 docs/*.miora
+
+# 真实板验证：只提交 manifest/results/报告；板文件与仓库克隆可从 manifest 重下
+validation/boards/
+validation/repos/
+validation/dl/

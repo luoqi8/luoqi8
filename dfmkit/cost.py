@@ -175,13 +175,16 @@ def estimate(data, caps=None, pmeta=None, spec=DEFAULT_ID):
     drivers = []
     if lay > 2:
         drivers.append('层数 %d → 板费 ×%.2f（单层基准 %.2f 元/dm²）' % (lay, lf, cfg['area_price']))
-    if hf > 1.0:
+    # 无钻孔/未识别到钻孔层的板：如实写"按 0 计"，不能拿 None 去 %.3f 格式化
+    # （真实板验证抓到的第一个崩溃：TypeError: must be real number, not NoneType）
+    if s['min_hole'] is None:
+        drivers.append('未识别到钻孔（钻孔费按 0 计、最小孔径未参与分档）')
+    elif hf > 1.0:
         drivers.append('最小孔径 Ø%.3f mm 落在 <%s mm 档 → 钻孔 ×%.2f'
                        % (s['min_hole'], hlim, hf))
     else:
         drivers.append('最小孔径 Ø%.3f mm 未进小孔档（≥%s mm），钻孔 ×1.0'
-                       % (s['min_hole'], (cfg['hole_factor'][-1][0]
-                                          if s['min_hole'] is not None else '-')))
+                       % (s['min_hole'], cfg['hole_factor'][-1][0]))
     if tf > 1.0:
         drivers.append('最细线 %.3f mm 落在 <%s mm 档 → 板费 ×%.2f'
                        % (s['min_trace'], tlim, tf))

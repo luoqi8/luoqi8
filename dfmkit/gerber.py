@@ -267,7 +267,10 @@ def parse_gerber(path):
             code = int(m.group(1))
             if code >= 10:
                 cur_ap = code
-            continue
+                continue
+            # D01/D02/D03 不带坐标时也是操作码（先 D02 定位、再单写 D03 打点是常见写法）——
+            # 不能当"选光圈 D3"吞掉；落到下面的 fmt 按"坐标省略=沿用当前点"处理。
+            # 真实板验证抓到的（dktronics 单面板：铜层 0 个 flash，焊盘全丢）
         m = fmt.match(s)
         if not m:
             continue
@@ -397,14 +400,15 @@ _PASTE_PATTERNS = (r'\.gtp$', r'\.gbp$', r'paste')
 
 # 层名 → 角色。不同 EDA 的命名差异很大，按关键字匹配；顺序有意义（先特例后通配）。
 _ROLE_PATTERNS = (
-    ('top_copper', (r'\.gtl$', r'toplayer', r'top.*copper', r'f\.cu$')),
-    ('bot_copper', (r'\.gbl$', r'bottomlayer', r'bot.*copper', r'b\.cu$')),
+    # 兼容 Altium/KiCad 的"词序相反"命名：Copper_Signal_Top / copper_bottom / F_Cu.gbr
+    ('top_copper', (r'\.gtl$', r'toplayer', r'top.*copper', r'copper.*top', r'f[._]cu')),
+    ('bot_copper', (r'\.gbl$', r'bottomlayer', r'bot.*copper', r'copper.*bot', r'b[._]cu')),
     # 内层铜：Altium 用 .G1/.G2，KiCad 用 In1.Cu，嘉立创用 InnerLayer1.GL1
     ('inner', (r'\.g[1-9]$', r'\.gl[1-9]$', r'inner ?layer', r'in\d+\.cu$')),
-    ('top_mask', (r'\.gts$', r'top.*mask', r'f\.mask$', r'f\.soldermask$')),
-    ('bot_mask', (r'\.gbs$', r'bot.*mask', r'b\.mask$', r'b\.soldermask$')),
-    ('top_silk', (r'\.gto$', r'top.*silk', r'f\.silks$')),
-    ('bot_silk', (r'\.gbo$', r'bot.*silk', r'b\.silks$')),
+    ('top_mask', (r'\.gts$', r'top.*mask', r'(soldermask|mask).*top', r'f\.mask$', r'f\.soldermask$')),
+    ('bot_mask', (r'\.gbs$', r'bot.*mask', r'(soldermask|mask).*bot', r'b\.mask$', r'b\.soldermask$')),
+    ('top_silk', (r'\.gto$', r'top.*silk', r'(silk|legend).*top', r'f\.silks', r'f\.silkscreen')),
+    ('bot_silk', (r'\.gbo$', r'bot.*silk', r'(silk|legend).*bot', r'b\.silks', r'b\.silkscreen')),
     ('outline', (r'\.gko$', r'outline', r'edge.*cuts', r'profile')),
     ('drill_via', (r'via.*\.drl$',)),
     ('drill_pth', (r'pth.*\.drl$', r'\.drl$', r'drill.*plated')),
@@ -470,7 +474,8 @@ def _role_of_function(s):
 def sniff_text(head):
     """从头几 KB 文本判断层功能。判不出来返回 None，由文件名兜底。"""
     cands = []
-    for pat in (r'%TF\.FileFunction,([^*%]+)\*%',        # X2：最权威
+    for pat in (r'%TF\.FileFunction,([^*%]+)\*%',        # X2（新 Altium / KiCad 7+）：最权威
+                r'TF\.FileFunction,([^*\r\n]+)\*',       # X2（KiCad 6：G04 #@! TF.FileFunction,...*）
                 r'G04\s+Layer:\s*([^*\r\n]+)',           # 嘉立创 / 立创注释
                 r';\s*Layer\s*[:=]\s*([^\r\n;]+)',       # Excellon 的 ;Layer:
                 r';\s*TYPE\s*[:=]\s*([^\r\n;]+)'):       # Excellon 的 ;TYPE=
