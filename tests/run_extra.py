@@ -152,6 +152,49 @@ def main():
     finally:
         shutil.rmtree(os.path.dirname(lp), ignore_errors=True)
 
+    print('== Gerber 链也读可选 JSON（目录 / zip 内 electrical.json、heights.json）')
+    import zipfile
+    gp = os.path.join(ROOT, 'cases', 'case1', 'gerber', 'Gerber.zip')
+    tmpg = tempfile.mkdtemp(prefix='dfm_gjson_')
+    try:
+        gdir = os.path.join(tmpg, 'gerber')
+        os.makedirs(gdir)
+        with zipfile.ZipFile(gp) as z:
+            z.extractall(gdir)
+        # 先读一遍拿一个真网名（Gerber 链的网络名是几何反推的 N*）
+        from dfmkit import fromgerber
+        d0, _n0 = fromgerber.load_package(gdir)
+        net0 = next((l[4] for l in d0['lines'] if l[4]), 'N1')
+        elec = {'copper_oz': 1.0, 'max_temp_rise_c': 10, 'nets': {net0: 50.0}}
+        hts = {'max_height_mm': 0.5, 'heights': {'P0': 2.5}}
+        for fn, obj in (('electrical.json', elec), ('heights.json', hts)):
+            io.open(os.path.join(gdir, fn), 'w', encoding='utf-8').write(json.dumps(obj))
+        rep, dat = pipeline.analyse(gdir, None, None, 'gdir')
+        by = {f.rule_id: f for f in rep.findings}
+        ok('trace_current' in by and by['trace_current'].severity == 'fail',
+           'Gerber 目录 + electrical.json → trace_current FAIL（50A 远超 线宽）')
+        ok('comp_height' in by and by['comp_height'].severity == 'info'
+           and 'P0' in (by['comp_height'].detail if 'comp_height' in by else ''),
+           'Gerber 目录 + heights.json → comp_height 出现，但无位号匹配（如实 INFO 点名 P0，不假报）')
+        notes = ' '.join(rep.meta.get('notes') or [])
+        ok('未提供 electrical.json' not in notes and '未提供 heights.json' not in notes,
+           'Gerber 目录有 JSON → 对应"未提供"notes 消失')
+        # zip 内嵌 JSON
+        zp = os.path.join(tmpg, 'board_with_json.zip')
+        with zipfile.ZipFile(gp) as zin, zipfile.ZipFile(zp, 'w') as zout:
+            for n in zin.namelist():
+                if not n.endswith('/'):
+                    zout.writestr(n, zin.read(n))
+            zout.writestr('electrical.json', json.dumps(elec))
+            zout.writestr('heights.json', json.dumps(hts))
+        rep2, dat2 = pipeline.analyse(zp, None, None, 'gzip')
+        names2 = {f.rule_id for f in rep2.findings}
+        ok('trace_current' in names2 and 'comp_height' in names2,
+           'Gerber zip 包里嵌的 electrical.json / heights.json 也被加载（两条规则出现）')
+        ok(dat2.get('electrical') and dat2.get('heights'), 'zip 包 data 带 electrical/heights')
+    finally:
+        shutil.rmtree(tmpg, ignore_errors=True)
+
     print()
     if FAILS:
         print('补齐回归：FAIL %d 项' % len(FAILS))

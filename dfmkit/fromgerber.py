@@ -202,6 +202,32 @@ def _build_nets(pads, vias, lines, pours=None):
     return out
 
 
+def _load_optional(path, fn):
+    """读 Gerber 包同级的可选设计约束 JSON（electrical.json / heights.json）。
+
+    与 EDA 私有导出同一口径：`cli.load_data()` 从几何目录读，Gerber 链也得能从
+    「板目录 / 板 zip / 目录里套的唯一 zip」读——否则 `--gerber` 永远写"未查载流/限高"，
+    即使用户把 JSON 放在板包旁边也没用。
+    """
+    import json as _json
+    import zipfile as _zip
+    if os.path.isdir(path):
+        fp = os.path.join(path, fn)
+        if os.path.exists(fp):
+            with open(fp, encoding='utf-8') as f:
+                return _json.load(f)
+        zs = sorted(f for f in os.listdir(path) if f.lower().endswith('.zip'))
+        if len(zs) != 1:
+            return None
+        path = os.path.join(path, zs[0])     # 与 gerber.read_package 的"目录套一层 zip"兜底一致
+    if _zip.is_zipfile(path):
+        with _zip.ZipFile(path) as z:
+            for nm in z.namelist():
+                if not nm.endswith('/') and os.path.basename(nm).lower() == fn:
+                    return _json.loads(z.read(nm).decode('utf-8'))
+    return None
+
+
 def load_package(path, use_bottom=True):
     """读 Gerber 包（zip 或目录），返回 (data, notes)。
 
@@ -515,6 +541,13 @@ def load_package(path, use_bottom=True):
         # 包里自带的顶层丝印，调用方不用再去猜文件名（zip 包在临时目录里）
         'silk_path': roles.get('top_silk'),
     }
+    # 可选设计约束：Gerber 目录 / zip 里放了 electrical.json / heights.json 就一起带上
+    # （EDA/嘉立创导出路径由 cli.load_data 读同一组文件名，口径一致）
+    for key, fn in (('electrical', 'electrical.json'), ('heights', 'heights.json')):
+        if key not in data:
+            val = _load_optional(path, fn)
+            if val is not None:
+                data[key] = val
     return data, notes
 
 

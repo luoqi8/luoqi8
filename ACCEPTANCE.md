@@ -6,13 +6,13 @@
 
 | 要求 | 本仓库的落实 | 状态 |
 |---|---|---|
-| 开源交付：GitHub 公开仓库 | 本仓库 | ✅ |
+| 开源交付：GitHub 公开仓库 | 本地完整仓库（代码 + 16 套回归 + 44 板验证数据/脚本）；**GitHub 公开推送待项目作者完成**（URL 占位，未代填） | ⬜ |
 | 中文 README | `README.md` | ✅ |
 | 目标验收表 | 本文件 | ✅ |
 | 至少 3 个可运行的测试案例（安装步骤 / 运行命令 / 预期结果） | `cases/case1~4`（几何 + DRC + `expected.json`，GTO 见 case1~3；case4 为 4 层合成板、无 GTO 且 DRC 空结果已注明）；运行命令见 README §3；预期结果见下表 | ✅ |
 | 可复现：不依赖预设结果 | 测试断言的是"计数/级别/覆盖/出图完整性"这类结构指标，不是截图 | ✅ |
 | 有可交付的系统形态（非脚本片段） | 三层都在：`app.py` 本地检测台（拖文件→检测→看结论）、`run.py` 一条命令全流程、`dfmkit/render.py` 单文件 HTML 报告（俯视图 + 定位 + 筛选/联动） | ✅ |
-| 真实接入 EDA 工程 | 全部数据由 `tools/export.py` 通过嘉立创 EDA CLI 从真实工程导出；重导出与 `cases/case3` 逐项一致（焊盘 101 = 97 铜 + 4 机械孔 / 走线 229 / 过孔 52 / DRC 54） | ✅ |
+| 真实接入 EDA 工程 | cases/case1~3 由 `tools/export.py` 经**嘉立创 EDA 专业版**（lceda-pro 会话桥：open → invoke×5 → close，非命令行 CLI）从真实工程导出；重导出与 `cases/case3` 逐项一致（焊盘 101 = 97 铜 + 4 机械孔 / 走线 229 / 过孔 52 / DRC 54）。case4 为合成板（`tools/make_case4.py` 已注明）；另 44 块验证板来自 GitHub 公开 Gerber（`docs/real-boards.md`） | ✅ |
 | 功能演示视频 | 脚本已就绪（`docs/video.md`，7 个分镜、含预期画面与实测性能数字）；视频待录制 | ⬜ |
 | 统一话题 `#嘉立创EDA AI生态热身赛` | README 首行 | ✅ |
 | 模型兼容性说明 | `MODEL.md`（开发模型 DeepSeek-V4.1-Flash；运行期零模型依赖） | ✅ |
@@ -27,7 +27,7 @@
 | 定位到具体对象 | 每条 Finding 带位号/坐标 | 如 `D1.1, J1.1, J1.2, J1.3, J2.2, SW1.4`；铜皮级指名到块（`铺铜区 #1（底层，1003.1 mm²）`） | ✅ |
 | 工艺可切换 | `profiles/*.json`（板材档与装配档分开，装配档自动叠加） | 双层↔四层档：case1 WARN 8→6、case2 WARN 5→3；钢网厚度换成 0.12 mm 时面积比/宽厚比随之收紧 | ✅ |
 | 可复现 | `tests/run_cases.py` 退出码 | 四案例全部 PASS | ✅ |
-| 结论一眼看懂 | HTML 报告 + 控制台一句话结论 | 「不可直接下单 — 8 项越界，3 项踩线」 | ✅ |
+| 结论一眼看懂 | HTML 报告 + 控制台一句话结论 | 「不可直接下单 — 8 项越界，4 项踩线」 | ✅ |
 | 问题能定位 | 每条 fail/warn 带 `at` 坐标，落在俯视图上 | 测试断言"无坐标即失败" | ✅ |
 | 问题能落地修 | 每条 fail/warn 带 `hint`：还差多少 mm/mil + 指名对象 + 具体动作 | 断言"无改法即失败""差值为负即失败"；反向验证过会红 | ✅ |
 | 不退化（防假阳性） | `expect_clean`：指定规则必须保持干净 | 反向验证：改坏一个期望值 → 立刻变红、退出码 1 | ✅ |
@@ -63,7 +63,7 @@
 | 规模更大也能跑：多层/大板/误报不变量 | `tools/bench.py --layers 4` + `tests/run_scale.py` | 8×8 4 层 6464 焊盘/43968 段 9.57 s；case2 6×6 4 层 8280 焊盘 0.52 s；4×4 全遍历对照 32×；**case4 4×4 从 3.88 s（63.7×）修到 1.05 s（焊盘 16×）；带位号（4096 器件）从 12.9 s 修到 1.34 s（21.7×）**——`_SegGrid` 邻域 + 过孔 x 排序剪枝 + `comp_gap/comp_overlap/tht_smd_gap` x 开窗扫描，9+7 组数据与优化前逐位相同；平铺 4×4 后规则集合与实测值与单板**逐位相同**（跨副本误报不了） | ✅ |
 | 面向 AI Agent 的标准接入（MCP + Skill） | `python -m dfmkit.mcp_server` + `tests/run_mcp.py` | stdio JSON-RPC：initialize/tools/list/tools/call；5 个只读工具；EDA 与 Gerber 两条链；复核 noop/不可比；修复计划只算不写；四类错误路径；18 项断言进 CI | ✅ |
 | 多模型厂商兼容（同一任务实测记录） | `agent/providers.json` + `llm_agent.py` + `verify_vendors.py` + `tests/run_agent_vendors.py` | 13 家预设 / 3 协议族（openai 兼容 11、anthropic、gemini）；本地 mock 三家协议真实回包形状，同一任务两轮闭环（dfm_scan 命中 FAIL 8 / WARN 4 / drc_blind 9）13 家全过；真实 API 记录器按 key 逐家写 `agent/VERIFY.md`（无 key 如实 SKIP） | ✅ |
-| 44 块真实开源板 Gerber 验证 | `tools/validate_real_boards.py` + `validation/manifest.json` + `docs/real-boards.md` | GitHub 35 个公开仓库/44 块板已提交 Gerber；首轮 27/44 跑通 → 修 4 个真实 bug（KiCad6 X2、Altium 词序、单面板/独立 D03、cost None）→ 44/44 跑通，0 崩溃；151 FAIL/6 WARN 分布与误报口径在报告里逐条说明 | ✅ |
+| 44 条目真实开源板 Gerber 验证（40 唯一包/38 独立设计，35 仓库） | `tools/validate_real_boards.py` + `validation/manifest.json` + `docs/real-boards.md` | GitHub 35 个公开仓库/44 条目已提交 Gerber（去重口径见报告；链接 44/44 HTTP 200）；首轮 27/44 跑通 → 修 4 个真实 bug（KiCad6 X2、Altium 词序、单面板/独立 D03、cost None）→ 44/44 跑通，0 崩溃；151 FAIL/6 WARN 分布与误报口径在报告里逐条说明 | ✅ |
 | 电气载流/器件限高（可选数据规则） | `electrical.json` / `heights.json` + `tests/run_extra.py` | VBUS 20mil@2A→需 30.8mil FAIL；U3 9.5mm>限高 5mm FAIL；无数据 notes 写未查、不出规则；旧 4 案例计数不变（规则 24 核心 + 2 可选=26） | ✅ |
 | 受限方案求解（④⑤缩口径补强） | `python -m dfmkit.solve` + `tests/run_extra.py` | 枚举候选工艺档→逐档评估→按(残留 DFM fail, 告警, 成本粗估)选优→solve.md/json+next --fix；case3 唯一档、可自动修 2、残留 3；2 档对照测试选中放宽档；口径写明"不是通用多目标最优" | ✅ |
 | 索引不改变结论 | 同上：200 条随机线段 + 600 个随机点 | 网格版 `seg_gap`/`contains` 与逐边全遍历/`poly_contains` 逐位相同（含多边形缺口）；case1 全量规则 0.62 s（全遍历 7 s 量级） | ✅ |

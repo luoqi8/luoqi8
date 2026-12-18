@@ -2,11 +2,19 @@
 
 > `#嘉立创EDA AI生态热身赛` · AI Agent 赛道
 >
-> 一句话：**EDA 自带的 DRC 保证电气正确，它保证不了能造出来。** 本工具把板厂的工艺边界编码成规则，与 DRC 并联运行，用同一份报告回答"这块板下不下得了单"。
->
-> 一条命令 `python run.py --project xxx.eprj3 --out out/ --open`，出去的是一张**能点开、能看见问题在哪**的单文件报告。
->
-> 没有嘉立创 EDA 也行：`python run.py --gerber 板子.zip` 直接读 Gerber/Excellon，任何 EDA 导出的都能查。
+> **EDA 自带的 DRC 保证电气正确，保证不了能造出来。** 把板厂工艺边界编码成规则，与原生 DRC 并联运行，用同一份报告回答"这块板下不下得了单"。
+
+<p align="center">
+  <img src="docs/tech.png" width="32%" alt="技术图：数据流 / 机制 / 实测 / 边界与口径">
+  <img src="docs/arch.png" width="32%" alt="架构图：与 DRC 并联，不是替代">
+  <img src="docs/report.png" width="32%" alt="单文件 HTML 报告截图：板子俯视图 + 违规定位">
+</p>
+
+| **26 条** | **4 个** | **44 / 44** | **13 家** | **16 套** |
+|:---:|:---:|:---:|:---:|:---:|
+| 工艺规则（24 核心 + 2 可选数据规则：载流 / 限高），阈值全部外置在工艺档案 | 案例实测（真实工程 + 4 层合成）；DRC 全绿板仍查出 **10 项盲区** | 真实开源板 Gerber 验证跑通（40 唯一包 / 38 独立设计，修出 4 个解析 bug） | 模型厂商 / 3 协议族；MCP 暴露 5 个只读工具 + Skill | 自动回归全绿（`tests/`：四案例、误报不变量、MCP、多模型、真实板） |
+
+一条命令 `python run.py --project xxx.eprj3 --out out/ --open`，出去的是一张**能点开、能看见问题在哪**的单文件报告；一条 `python run.py --gerber 板子.zip` 不装嘉立创 EDA 也能查 Gerber/Excellon（任何 EDA 导出的都行）。
 
 ---
 
@@ -35,7 +43,7 @@
 调 `getDfmRules()` 直接抛 `SYS_ApiError: DFM 仅在私有化构建可用`。所以对普通个人版用户，
 实际能用的只有 DRC——这正是本工具要补的那一层。
 
-四个案例的实测结果（`python tests/run_cases.py`）；另有 **44 块真实开源板的 Gerber 验证**（44/44 跑通、修出 4 个真实解析 bug，见 `docs/real-boards.md`）：
+四个案例的实测结果（`python tests/run_cases.py`）；另有 **44 条目（40 唯一包 / 38 独立设计）真实开源板的 Gerber 验证**（44/44 跑通、修出 4 个真实解析 bug，见 `docs/real-boards.md`）：
 
 | 案例 | 性质 | 原生 DRC | 本工具 | DRC 覆盖 | **DRC 盲区** |
 |---|---|---|---|---|---|
@@ -797,7 +805,7 @@ dfmkit/          核心包
   profiles/      工艺档案（阈值外置，含 _source 溯源）：板材档 jlc-2l/4l-1oz + 装配档 jlc-smt
                  + 成本系数档 jlc-cost（自拟相对模型，_source 留空并写明"不是报价"）
 cases/           四个案例：几何 JSON + DRC JSON + GTO + Gerber 包 + expected.json（case4 = 4 层合成板，由 tools/make_case4.py 生成）
-validation/      真实开源板验证：manifest.json（44 块板/35 个 GitHub 仓库的 repo+原路径）、results.json；boards/ 板文件可重下（gitignore）
+validation/      真实开源板验证：manifest.json（44 条目/38 独立设计/35 仓库的 owner/repo+链接+content_hash）、results.json；boards/ 可重下（gitignore）
 tests/           回归测试（计数、规则级别、覆盖、盲区下限、出图完整性、防假阳性/防漂移断言、
                  层识别鲁棒性 run_naming.py、多层内层 run_inner.py、阻焊桥等价性 run_mask.py、
                  钢网与贴装 run_paste.py、铺铜对象化 run_pour.py、二次复核 run_recheck.py、
