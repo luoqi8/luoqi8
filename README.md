@@ -126,11 +126,28 @@
 
 ### 界面：拖进去就检测
 
+**Windows 一键启动**：双击仓库根目录的 `start_dfm_console.bat`；或在命令行执行（参数原样透传给 `app.py`）：
+
+```bat
+start_dfm_console.bat
+start_dfm_console.bat --port 8080 --no-open
+```
+
+其他平台用等价命令：
+
 ```bash
 python app.py            # 起在 http://127.0.0.1:8000，自动开浏览器
 ```
 
-浏览器里把东西拖进虚线框，点「开始检测」，出结论后点「打开完整报告」。
+**预期结果**（以 `cases/case3` 为例）：
+
+1. 窗口打印 `检测台已启动：http://127.0.0.1:8000` 和上传落盘目录，约 0.6 秒后**浏览器自动打开检测台**。
+2. 把 `cases/case3` 整个目录拖进虚线框 → 点「开始检测」→ 结论卡显示
+   **`不可直接下单 — 8 项越界，4 项踩线`**（FAIL 8 / WARN 4；DFM 检出的 12 项里 9 项是 DRC 盲区）。
+3. 点「打开完整报告」，看到板子俯视图与违规定位。
+
+> 若窗口提示 `app.py exited abnormally`：说明 `python` 不在 PATH 里，装 Python 3.8+ 并勾选 "Add to PATH" 即可。
+
 **能拖什么**：
 
 | 拖进去的东西 | 结果 |
@@ -164,7 +181,7 @@ python run.py --case case3 --out out/case3 --open
 覆盖对照：DFM 检出 12 项，其中 3 项 DRC 亦能检出、9 项为 DRC 盲区
 DRC 盲区明细：过孔焊环、无铜孔周围掏铜、槽孔槽宽、阻焊桥宽度、丝印压焊盘、器件间距、器件到板边、插件脚到贴片器件、安装孔让位
 
-结论：不可直接下单 — 8 项越界，3 项踩线
+结论：不可直接下单 — 8 项越界，4 项踩线
 ```
 
 注意最后一行盲区明细：前五个是"DRC 有同类规则但不管这个对象"，后三个是 DRC
@@ -813,7 +830,7 @@ tests/           回归测试（计数、规则级别、覆盖、盲区下限、
                  网络审计 run_net.py、规模与误报 run_scale.py、MCP 接入 run_mcp.py、
                  多模型厂商驱动 run_agent_vendors.py、补齐回归 run_extra.py）
 tools/           EDA 导出、bench、make_case4/当下案例生成、validate_real_boards.py（真实板批量验证）、
-                 make_real_boards_report.py、crosscheck.py
+                 make_real_boards_report.py、publish_github.py（建公开仓库+推送+回填 URL）、crosscheck.py
 tools/           EDA 侧数据导出（5 个 JS + export.py 驱动）+ bench.py 规模基准 + crosscheck.py 交叉验证
 docs/evidence.md 覆盖对照的证据链（实测数字、假阳性修复、配置对照）
 docs/goal-map.md 官方挑战目标逐句对齐（哪句做到了、哪句没有、怎么补）

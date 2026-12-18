@@ -6,7 +6,7 @@
 
 | 要求 | 本仓库的落实 | 状态 |
 |---|---|---|
-| 开源交付：GitHub 公开仓库 | 本地完整仓库（代码 + 16 套回归 + 44 板验证数据/脚本）；**GitHub 公开推送待项目作者完成**（URL 占位，未代填） | ⬜ |
+| 开源交付：GitHub 公开仓库 | 本地完整仓库（代码 + 16 套回归 + 44 板验证数据/脚本）；**待作者推送**：本机设好 `GITHUB_TOKEN` 后跑一条命令 `python tools/publish_github.py --repo <owner>/<repo>`（自动建公开仓库 → `git push` → 回填 README/本表/`docs/proposal.md` 的 URL，token 不落盘） | ⬜ |
 | 中文 README | `README.md` | ✅ |
 | 目标验收表 | 本文件 | ✅ |
 | 至少 3 个可运行的测试案例（安装步骤 / 运行命令 / 预期结果） | `cases/case1~4`（几何 + DRC + `expected.json`，GTO 见 case1~3；case4 为 4 层合成板、无 GTO 且 DRC 空结果已注明）；运行命令见 README §3；预期结果见下表 | ✅ |
@@ -102,18 +102,19 @@ python tests/run_cases.py
 
 # 3a. 起界面，拖文件检测（不需要装 EDA）
 python app.py
-# 期望：浏览器打开 http://127.0.0.1:8000，拖入 cases/case3 整个目录 → 结论「不可直接下单 — 8 项越界，3 项踩线」
+# 期望：浏览器打开 http://127.0.0.1:8000，拖入 cases/case3 整个目录 → 结论「不可直接下单 — 8 项越界，4 项踩线」
+#      Windows 也可直接双击 start_dfm_console.bat（参数透传给 app.py）
 
 # 3b. 出可视化报告（一条命令，不用装 EDA）
 python run.py --case case3 --out out/case3 --open
-# 期望：out/case3/report.html 打开后能看到板子俯视图与 8 个 FAIL / 3 个 WARN 标记
+# 期望：out/case3/report.html 打开后能看到板子俯视图与 8 个 FAIL / 4 个 WARN 标记
 
 # 4. 从真实工程开始（需要本机装嘉立创 EDA 专业版）
 python run.py --project "/path/to/板.eprj3" --out out/ --open
 
 # 4b. 不装 EDA：直接把 Gerber 包丢进来（任何 EDA 导出的都行）
 python run.py --gerber cases/case3/gerber/Gerber.zip --out out/gb --open
-# 期望：与上面 --case case3 同一个结论「不可直接下单 — 8 项越界，3 项踩线」
+# 期望：与上面 --case case3 同一个结论「不可直接下单 — 8 项越界，4 项踩线」
 
 # 4c. 两条数据链对撞（case3 严格；case1 允许 3 条已归因差异）
 python tools/crosscheck.py cases/case3/geometry cases/case3/gerber/Gerber.zip
