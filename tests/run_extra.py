@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from dfmkit import cli, dfm, pipeline, profiles, solve  # noqa: E402
+from dfmkit import cli, dfm, gparse, pipeline, profiles, solve  # noqa: E402
 
 FAILS = []
 C3 = os.path.join(ROOT, 'cases', 'case3')
@@ -192,6 +192,31 @@ def main():
         ok('trace_current' in names2 and 'comp_height' in names2,
            'Gerber zip 包里嵌的 electrical.json / heights.json 也被加载（两条规则出现）')
         ok(dat2.get('electrical') and dat2.get('heights'), 'zip 包 data 带 electrical/heights')
+    finally:
+        shutil.rmtree(tmpg, ignore_errors=True)
+
+    # 丝印解析：坐标格式必须按文件头声明换算（EasyEDA 4.1.128 起导出 %FSLAX45Y45%，
+    # 旧代码写死 1e6 会把整层丝印缩到 1/10、全挤在左下角 → 丝印压焊盘假阳性）
+    tmpg = tempfile.mkdtemp(prefix='dfm_gparse_')
+    try:
+        def parse_txt(name, txt):
+            p = os.path.join(tmpg, name)
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(txt)
+            return gparse.parse(p)[0]
+
+        s45 = parse_txt('45.gto', '%FSLAX45Y45*%\n%MOMM*%\n%ADD10C,0.1524*%\nG75*\nG54D10*\n'
+                                 'X3486988Y2569743D02*\nX3521024Y2569743D01*\nM02*\n')
+        ok(len(s45) == 1 and abs(s45[0][0][0] - 34.86988) < 1e-6 and abs(s45[0][0][1] - 25.69743) < 1e-6,
+           'FSLAX45（4.5 格式）按 1e5 换算：X3486988 → 34.86988 mm（不是 3.486988）')
+        ok(abs(s45[0][2] - 0.1524) < 1e-9, '4.5 格式光圈宽度 0.1524 mm')
+        s46 = parse_txt('46.gto', '%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,0.1524*%\nG75*\nG54D10*\n'
+                                 'X34869880Y25697430D02*\nX35210240Y25697430D01*\nM02*\n')
+        ok(len(s46) == 1 and abs(s46[0][0][0] - 34.86988) < 1e-6, 'FSLAX46（4.6 格式）仍是 1e6 换算')
+        sin = parse_txt('in.gto', '%FSLAX46Y46*%\n%MOIN*%\n%ADD10C,0.01*%\nG75*\nG54D10*\n'
+                                  'X100000Y0D02*\nX200000Y0D01*\nM02*\n')
+        ok(len(sin) == 1 and abs(sin[0][0][0] - 2.54) < 1e-6 and abs(sin[0][0][1]) < 1e-9
+           and abs(sin[0][2] - 0.254) < 1e-6, 'MOIN 英寸→mm（坐标 0.1in=2.54mm，光圈 0.01in=0.254mm）')
     finally:
         shutil.rmtree(tmpg, ignore_errors=True)
 

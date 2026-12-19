@@ -52,6 +52,7 @@ class Finding:
     evidence: list = field(default_factory=list)
     need: float = None      # 还差多少 mm（正数=需要增加的量；None 表示已达标或不适用）
     hint: str = ''          # 一句可执行的改法（给 fail/warn 用）
+    bar: float = None       # 当前级别对应的判定线：warn 时是推荐值（可高于硬限），fail 时同 limit
 
     def key(self):
         return (self.category, self.rule_id)

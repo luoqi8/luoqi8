@@ -186,14 +186,19 @@ def html(rep, data, silk_name=None, command=None):
         cov = ('<span class="cov">已由 %s 覆盖</span>' % _html.escape(f.covered_by)) if f.covered_by else ''
         val = ''
         if f.measured is not None and f.limit is not None:
-            margin = f.measured - f.limit
-            val = ('<div class="val">实测 <span class="num">%.3f</span> / 下限 <span class="num">%.3f</span> mm'
+            # WARN 的判定线可能是"推荐值"（高于硬限）：卡片上必须写 推荐/下限 对应的那个数，
+            # 否则会出现"实测 0.305 / 下限 0.300、余量 +0.005"却标 WARN 的自相矛盾
+            lim = f.bar if f.bar is not None else f.limit
+            lab = '下限' if abs(lim - f.limit) < 1e-9 else '推荐'
+            margin = f.measured - lim
+            val = ('<div class="val">实测 <span class="num">%.3f</span> / %s <span class="num">%.3f</span> mm'
                    '<span class="mg %s">余量 %+.3f mm</span></div>'
-                   % (f.measured, f.limit, 'neg' if margin < 0 else 'pos', margin))
+                   % (f.measured, lab, lim, 'neg' if margin < 0 else 'pos', margin))
         hint = ''
         if f.hint and (f.severity in ('fail', 'warn') or f.covered_by):
             rec = ''
-            if f.measured is not None and f.limit is not None and f.severity == 'warn' and f.measured >= f.limit:
+            if (f.measured is not None and f.limit is not None and f.severity == 'warn'
+                    and f.measured >= f.limit and f.bar is None):
                 rec = '<span class="rec">已过硬限，此处针对推荐值</span>'
             hint = '<div class="fix"><span class="fixk">改法</span>%s%s</div>' % (_html.escape(f.hint), rec)
         items.append(

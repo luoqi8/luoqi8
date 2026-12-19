@@ -1,20 +1,27 @@
 # -*- coding: utf-8 -*-
 """极简 RS-274X 解析器：只解析 EasyEDA Pro 导出的丝印/阻焊层所需子集
-支持: %FSLAX46Y46% %MOMM% 单位 mm(1e-6), %ADDnC,d% 圆形光圈, G01/G02/G03, D01/D02/D03, G54Dn
+支持: %FS[LT][AI]XmnYmn% 任意整数/小数位数（4.6、4.5 都认，按声明换算，不写死 1e6）、
+      %MOMM% / %MOIN%（英寸换算成 mm）、%ADDnC,d% 圆形光圈、G01/G02/G03、D01/D02/D03、G54Dn
 输出: [((x1,y1),(x2,y2),width_mm), ...] 线段列表（圆弧按 10 度细分）
+
+2026-12-19：EasyEDA Pro 4.1.128 把导出格式从 %FSLAX46Y46% 改成了 %FSLAX45Y45%，
+旧代码把 scale 写死 1e6，丝印坐标整体缩成 1/10、全挤到板左下角，
+于是"丝印压焊盘"把一块本来没压的板误判成 FAIL（实例：41.9×34.3 的 555 板）。
+现在按文件头声明取小数位数，并处理 %MOIN%。
 """
 import re, math
 
 
 def parse(path):
     txt = open(path, 'r', encoding='utf-8', errors='ignore').read()
-    scale = 1e6  # FSLAX46 -> 4 整数 6 小数, MOMM -> mm
-    if '%MOIN' in txt:
-        scale = 1e6
+    m = re.search(r'%FS[LT][AI]X(\d)(\d)Y(\d)(\d)\*?%', txt)
+    dec = int(m.group(2)) if m else 6      # 小数位数；缺省按旧的 4.6
+    scale = 10 ** dec
+    unit_mm = 25.4 if re.search(r'%MOIN', txt) else 1.0   # 文件单位 → mm
     ap = {}
     for m in re.finditer(r'%ADD(\d+)([A-Z]),([0-9.X]+)\*%', txt):
         code, shape, dims = int(m.group(1)), m.group(2), m.group(3)
-        vals = [float(v) for v in dims.split('X')]
+        vals = [float(v) * unit_mm for v in dims.split('X')]
         ap[code] = (shape, vals)
 
     segs = []          # (p1, p2, width)
@@ -31,7 +38,7 @@ def parse(path):
         return 0.1
 
     def num(s):
-        return int(s) / scale
+        return int(s) / scale * unit_mm
 
     for raw in txt.split('*'):
         s = raw.strip().replace('\n', '').replace('\r', '')
