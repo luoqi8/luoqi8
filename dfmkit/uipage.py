@@ -263,7 +263,14 @@ document.getElementById('go').onclick = function(){
     .catch(function(e){
       document.getElementById('spin').classList.remove('on');
       go.disabled = false;
-      msg('请求失败：' + e, true);
+      // fetch 本身抛 TypeError（浏览器文案就是 "Failed to fetch"）：请求没到服务端，
+      // 基本是后台 python app.py 已退出/窗口被关，而不是文件有问题
+      if (e && e.name === 'TypeError') {
+        msg('连不上本地检测台：后台的 python app.py 可能已退出（黑窗别关）。' +
+            '重新双击 start_dfm_console.bat 后刷新本页，再点「开始检测」。', true);
+      } else {
+        msg('请求失败：' + e, true);
+      }
     });
 };
 

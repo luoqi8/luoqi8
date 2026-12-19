@@ -227,10 +227,17 @@ class Handler(BaseHTTPRequestHandler):
             run_dir = os.path.join(WORKDIR, 'runs', run_id)
             os.makedirs(run_dir, exist_ok=True)
 
-            res = run_check(run_dir, pairs, fields.get('profile') or None,
+            prof = (fields.get('profile') or '').strip()
+            if prof in ('auto', '自动'):
+                prof = ''                 # 旧页面/脚本传 auto：按"未指定"处理，由层数自动挑
+            res = run_check(run_dir, pairs, prof or None,
                             fields.get('name') or '')
             prune_runs()
             return self._json(200, res)
+        except SystemExit as e:
+            # profiles.load 找不到档案时抛 SystemExit；它不是 Exception，
+            # 不接住会直接断掉连接，浏览器只看到 "TypeError: Failed to fetch"
+            return self._json(400, {'ok': False, 'error': str(e) or '参数不被接受'})
         except ValueError as e:
             return self._json(400, {'ok': False, 'error': str(e)})
         except Exception as e:

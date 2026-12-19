@@ -5,8 +5,8 @@ title DFM Agent - Local Console
 echo Starting DFM Agent console (python app.py %*) ...
 echo.
 python app.py %*
-if errorlevel 1 (
-  echo.
-  echo [DFM] app.py exited abnormally. Make sure Python 3 is in PATH.
-  pause
-)
+set RC=%ERRORLEVEL%
+echo.
+if not "%RC%"=="0" echo [DFM] app.py exited abnormally (code %RC%). Check the error above; Python 3 must be in PATH.
+echo [DFM] Local console stopped. You can close this window.
+pause
