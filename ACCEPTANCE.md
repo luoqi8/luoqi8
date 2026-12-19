@@ -6,7 +6,7 @@
 
 | 要求 | 本仓库的落实 | 状态 |
 |---|---|---|
-| 开源交付：GitHub 公开仓库 | 本地完整仓库（代码 + 16 套回归 + 44 板验证数据/脚本）；**待作者推送**：本机设好 `GITHUB_TOKEN` 后跑一条命令 `python tools/publish_github.py --repo <owner>/<repo>`（自动建公开仓库 → `git push` → 回填 README/本表/`docs/proposal.md` 的 URL，token 不落盘） | ⬜ |
+| 开源交付：GitHub 公开仓库 | 公开仓库：https://github.com/luoqi8/luoqi8（代码 + 16 套回归 + 44 板验证数据/脚本） | ✅ |
 | 中文 README | `README.md` | ✅ |
 | 目标验收表 | 本文件 | ✅ |
 | 至少 3 个可运行的测试案例（安装步骤 / 运行命令 / 预期结果） | `cases/case1~4`（几何 + DRC + `expected.json`，GTO 见 case1~3；case4 为 4 层合成板、无 GTO 且 DRC 空结果已注明）；运行命令见 README §3；预期结果见下表 | ✅ |

@@ -2,6 +2,8 @@
 
 > `#嘉立创EDA AI生态热身赛` · AI Agent 赛道
 >
+> 开源仓库：https://github.com/luoqi8/luoqi8
+>
 > **EDA 自带的 DRC 保证电气正确，保证不了能造出来。** 把板厂工艺边界编码成规则，与原生 DRC 并联运行，用同一份报告回答"这块板下不下得了单"。
 
 <p align="center">
