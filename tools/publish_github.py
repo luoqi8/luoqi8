@@ -222,7 +222,10 @@ def main(argv=None):
     branch = git(['symbolic-ref', '--short', 'HEAD']) or 'master'
 
     # remote：只设干净 URL，不带 token
-    cur = git(['remote', 'get-url', 'origin'], ok_codes=(0, 2))
+    # 注意：git() 把 stderr 并进 stdout，探测不能靠输出是否为空，先列 remote 名
+    cur = ''
+    if 'origin' in git(['remote']).split():
+        cur = git(['remote', 'get-url', 'origin'])
     clone = 'https://github.com/%s/%s.git' % (owner, name)
     if cur:
         if cur != clone:
