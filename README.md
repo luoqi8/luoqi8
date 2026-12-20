@@ -1,6 +1,6 @@
 # DFM Agent：给嘉立创 EDA 补上"能不能造出来"这一层检查
 
-> `#嘉立创EDA AI生态热身赛` · AI Agent 赛道
+> #嘉立创EDA AI生态热身赛 · AI Agent 赛道
 >
 > 开源仓库：https://github.com/luoqi8/luoqi8
 >
@@ -148,7 +148,7 @@ python -m dfmkit.solve                         # 候选工艺档受限求解
 
 ## 协议与更多说明
 
-MIT。案例中的 555 呼吸灯板工程为本项目原创设计。统一参赛话题：`#嘉立创EDA AI生态热身赛`。
+MIT。案例中的 555 呼吸灯板工程为本项目原创设计。统一参赛话题：#嘉立创EDA AI生态热身赛。
 
 挑战目标逐句对齐见 `docs/goal-map.md`，验收对照见 `ACCEPTANCE.md`，完整证据链、踩坑经过与优化推导见 `docs/evidence.md`（§22 为原 README 详版归档），数据导出见 `tools/README.md`，真实板验证见 `docs/real-boards.md`。
 
