@@ -53,7 +53,7 @@ if annular < caps['via_annular_min']:
 
 把仓库丢给任意能读代码的 Agent 都能接手，因为它不需要「模型的知识」，只需要：
 
-- `README.md` 的规则表（19 条规则 ID 与含义）
+- `README.md` 的规则表（26 条规则 = 24 条核心：制板规则 13 / 钢网与贴装 5 / 2D 结构 2 / 铺铜 4，另 2 条可选数据规则：走线载流 / 器件限高的 ID 与含义）
 - `dfmkit/profiles/*.json` 的阈值来源注释（每条都有 `_source`）
 - `tests/run_cases.py` 的回归闸门（改坏了立刻红）
 

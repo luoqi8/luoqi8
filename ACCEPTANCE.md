@@ -12,7 +12,7 @@
 | 至少 3 个可运行的测试案例（安装步骤 / 运行命令 / 预期结果） | `cases/case1~4`（几何 + DRC + `expected.json`，GTO 见 case1~3；case4 为 4 层合成板、无 GTO 且 DRC 空结果已注明）；运行命令见 README §3；预期结果见下表 | ✅ |
 | 可复现：不依赖预设结果 | 测试断言的是"计数/级别/覆盖/出图完整性"这类结构指标，不是截图 | ✅ |
 | 有可交付的系统形态（非脚本片段） | 三层都在：`app.py` 本地检测台（拖文件→检测→看结论）、`run.py` 一条命令全流程、`dfmkit/render.py` 单文件 HTML 报告（俯视图 + 定位 + 筛选/联动） | ✅ |
-| 真实接入 EDA 工程 | cases/case1~3 由 `tools/export.py` 经**嘉立创 EDA 专业版**（lceda-pro 会话桥：open → invoke×5 → close，非命令行 CLI）从真实工程导出；重导出与 `cases/case3` 逐项一致（焊盘 101 = 97 铜 + 4 机械孔 / 走线 229 / 过孔 52 / DRC 54）。case4 为合成板（`tools/make_case4.py` 已注明）；另 44 块验证板来自 GitHub 公开 Gerber（`docs/real-boards.md`） | ✅ |
+| 真实接入 EDA 工程 | cases/case1~3 由 `tools/export.py` 走**嘉立创 EDA 专业版（lceda-pro）命令行会话桥**从真实工程导出（`lceda-pro.exe open → invoke --code-file ×5 → session close`，脚本在编辑器扩展命令空间里执行；不是编辑器内置的导出菜单/导出 CLI 命令）；重导出与 `cases/case3` 逐项一致（焊盘 101 = 97 铜 + 4 机械孔 / 走线 229 / 过孔 52 / DRC 54）。case4 为合成板（`tools/make_case4.py` 已注明）；另 44 块验证板来自 GitHub 公开 Gerber（`docs/real-boards.md`） | ✅ |
 | 功能演示视频 | 脚本已就绪（`docs/video.md`，7 个分镜、含预期画面与实测性能数字）；视频待录制 | ⬜ |
 | 统一话题 `#嘉立创EDA AI生态热身赛` | README 首行 | ✅ |
 | 模型兼容性说明 | `MODEL.md`（开发模型 DeepSeek-V4.1-Flash；运行期零模型依赖） | ✅ |
@@ -22,8 +22,8 @@
 | 立项目标 | 判定方式 | 实测 | 状态 |
 |---|---|---|---|
 | 接入 EDA 工程数据，非模拟 | `tools/` 脚本产出 + `cases/` 原始 JSON | 3 个真实工程（含 1 个人为改坏），导出可复现 | ✅ |
-| 识别板厂工艺边界违规 | 26 条规则，阈值外置在档案（板材档 + 装配档） | 见 README §4 | ✅ |
-| 与原生 DRC 并联而非替代 | `merge.py` 按类别合并，重复项降级 | case3：7 类缺陷中 3 类 DRC 亦报、5 类为盲区 | ✅ |
+| 识别板厂工艺边界违规 | 26 条规则（24 条核心 + 2 条可选；制板规则 13 / 钢网与贴装 5 / 2D 结构 2 / 铺铜 4），阈值外置在档案（板材档 + 装配档） | 见 README §4 | ✅ |
+| 与原生 DRC 并联而非替代 | `merge.py` 按类别合并，重复项降级 | case3：DFM 检出 12 项，其中 3 项 DRC 亦报、9 项为 DRC 盲区（与第三节表格的 9 一致；DRC 的 54 项违规全落在 3 条规则上） | ✅ |
 | 定位到具体对象 | 每条 Finding 带位号/坐标 | 如 `D1.1, J1.1, J1.2, J1.3, J2.2, SW1.4`；铜皮级指名到块（`铺铜区 #1（底层，1003.1 mm²）`） | ✅ |
 | 工艺可切换 | `profiles/*.json`（板材档与装配档分开，装配档自动叠加） | 双层↔四层档：case1 WARN 8→6、case2 WARN 5→3；钢网厚度换成 0.12 mm 时面积比/宽厚比随之收紧 | ✅ |
 | 可复现 | `tests/run_cases.py` 退出码 | 四案例全部 PASS | ✅ |

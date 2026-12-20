@@ -1,5 +1,5 @@
 // 导出板级几何：焊盘 / 器件 / 走线 / 过孔 / 板框。→ board_final.json
-// 用法见 tools/README.md；本文件由 EDA CLI 在编辑器命令空间里执行，返回值即 JSON。
+// 用法见 tools/README.md；本文件由 lceda-pro 命令行会话桥（invoke --code-file）送进编辑器扩展命令空间执行，返回值即 JSON。
 const A = (typeof __CLI__ !== 'undefined' && __CLI__.args) || {};
 // 前置 wait_ready.js 已保证工程就绪；这里拿 PCB 并等画布渲染完
 const _l = await eda.dmt_Pcb.getAllPcbsInfo();

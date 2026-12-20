@@ -1,6 +1,7 @@
 # 真实开源板验证（44 条目 / 40 唯一包 / 38 独立设计）
 
 - 来源：GitHub 公开仓库 HEAD 抓取（2026-12-16），只取仓库里**已提交的 Gerber/钻孔文件**；逐板 `owner/repo` + 仓库相对路径 + 可点链接见 `validation/manifest.json`（`repo_url` 与 `source_url` 已校验 44/44 HTTP 200），板文件在 `validation/boards/`（本地 42 MB，gitignore，可由 manifest 重下）
+- **第三方 Gerber 不随提交包/仓库分发**：这 44 个条目的上游仓库许可证未逐一核对，公开仓库与提交压缩包只带 `validation/manifest.json` + `validation/results.json`（不含 `validation/boards/` 的板文件）；需要复跑时按 manifest 的 `source_url`（或 `repo_url` + `source_path`）把板文件重新下载到 `validation/boards/<slug>/`，再运行 `python tools/validate_real_boards.py`。本案自创的 555 呼吸灯板、注入反例板与合成板（`cases/`）不受此限。
 - 入口：`pipeline.analyse(board_dir, None, None, slug)` —— Gerber/Excellon 通用链 + 按内层自动选档
 - 跑法：`python tools/validate_real_boards.py`（每块板独立子进程、超时 120 s）→ `validation/results.json`
 - 结果：**首轮 27/44 → 修完 4 个真实问题后 44/44 跑通**（0 崩溃、0 拒收）；每板跑完整 26 条规则流水线，缺数据项由 notes 写"未查"

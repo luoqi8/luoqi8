@@ -70,7 +70,9 @@ python tools/export.py --project xxx.eprj3 --out ./out --new
 
 ## 单独跑一个脚本
 
-脚本是 EDA CLI 的 `--code-file`，在编辑器命令空间里执行，返回值就是 JSON：
+脚本经 `lceda-pro.exe invoke` 的 `--code-file` 送进编辑器扩展命令空间执行（整条链是**命令行会话桥**：
+`lceda-pro.exe open → invoke --code-file → session close`，不是编辑器内置的导出菜单/导出 CLI 命令），
+返回值就是 JSON：
 
 ```bash
 lceda-pro.exe invoke --session <sid> \
