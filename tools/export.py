@@ -176,9 +176,22 @@ def main(argv=None):
         print('[7/7] export_gerber.js …')
         gdir = os.path.join(out, 'gerber')
         os.makedirs(gdir, exist_ok=True)
-        invoke(exe, sid, 'export_gerber.js', dict(common, out=gdir.replace('\\', '/') + '/'))
-
         zpath = os.path.join(gdir, 'Gerber.zip')
+        invoke(exe, sid, 'export_gerber.js', dict(common, out=gdir.replace('\\', '/') + '/'))
+        if not os.path.exists(zpath):
+            # EDA 的 sys_FileSystem 只允许写用户目录（文档/桌面），写工作区外的盘会静默失败；
+            # 退到用户文档下的暂存目录导出，再拷回 out/gerber。
+            stage = os.path.join(os.path.expanduser('~'), 'Documents', 'LCEDA-Pro', '.dfm_export_tmp')
+            os.makedirs(stage, exist_ok=True)
+            sstage = stage.replace('\\', '/') + '/'
+            stale = os.path.join(stage, 'Gerber.zip')
+            if os.path.exists(stale):
+                os.remove(stale)
+            invoke(exe, sid, 'export_gerber.js', dict(common, out=sstage))
+            if not os.path.exists(stale):
+                sys.exit('Gerber 导出失败：%s 与暂存目录 %s 都没写出 Gerber.zip（检查工程是否已保存、EDA 是否登录）' % (gdir, stage))
+            import shutil
+            shutil.copy2(stale, zpath)
         with zipfile.ZipFile(zpath) as z:
             names = [n for n in z.namelist() if n.upper().endswith('.GTO')]
             if not names:
