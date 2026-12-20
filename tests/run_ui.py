@@ -86,8 +86,8 @@ def main():
         with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
             for rel, data in full:
                 z.writestr(rel, data)
-        r3, f3 = check('zip', [('case3.zip', open(zp, 'rb').read())],
-                       {'counts': {'fail': 8, 'warn': 4}, 'blind': 9})
+        r3, f3 = check('', [('case3.zip', open(zp, 'rb').read())],
+                       {'counts': {'fail': 8, 'warn': 4}, 'blind': 9, 'project': 'case3'})
         rows.append(('zip 包', 1, r3['counts']['fail'], r3['counts']['warn'], r3['blind'],
                      'PASS' if not f3 else 'FAIL'))
     finally:
@@ -109,8 +109,8 @@ def main():
         f4 = ['缺少夹具 %s' % os.path.relpath(gz, ROOT)]
         rows.append(('Gerber 包', 0, 0, 0, 0, 'FAIL'))
     else:
-        r4, f4 = check('gerber', [('Gerber.zip', open(gz, 'rb').read())],
-                       {'counts': {'fail': 8, 'warn': 1}})
+        r4, f4 = check('', [('Gerber.zip', open(gz, 'rb').read())],
+                       {'counts': {'fail': 8, 'warn': 1}, 'project': 'Gerber'})
         rows.append(('Gerber 包', 1, r4['counts']['fail'], r4['counts']['warn'], r4['blind'],
                      'PASS' if not f4 else 'FAIL'))
     if f4:

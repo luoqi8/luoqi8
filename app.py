@@ -54,6 +54,21 @@ def safe_rel(p):
     return os.path.join(*segs) if segs else ''
 
 
+def _upload_name(files):
+    """没填项目名时默认取上传的文件名：单文件取去扩展名的文件名，多文件取共同顶层目录。"""
+    rels = [(p or '').replace('\\', '/') for p, _ in files if p]
+    if not rels:
+        return ''
+    if len(rels) == 1:
+        base = os.path.basename(rels[0])
+        return os.path.splitext(base)[0] or base
+    tops = sorted(set(p.split('/')[0] for p in rels))
+    if len(tops) == 1 and all('/' in p for p in rels):
+        return tops[0]
+    base = os.path.basename(rels[0])
+    return os.path.splitext(base)[0] or base
+
+
 # ---------- 检测 ----------
 
 def run_check(run_dir, files, profile, name):
@@ -83,7 +98,7 @@ def run_check(run_dir, files, profile, name):
         os.remove(zpath)
 
     gdir, drc_p, silk_p, notes = locate(run_dir)
-    proj = (name or '').strip() or os.path.basename(gdir.rstrip('\\/')) or 'upload'
+    proj = (name or '').strip() or _upload_name(files) or os.path.basename(gdir.rstrip('\\/')) or 'upload'
     rep, data = analyse(gdir, drc_p, silk_p, proj, profile, notes=notes)
 
     # 档案可能被自动换掉（四层包 → 多层档），显示要用解析后的那个

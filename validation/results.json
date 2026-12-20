@@ -3,7 +3,7 @@
   "slug": "8cvishnupriya-hash__esp32c3-wearable-p",
   "status": "ok",
   "error": "",
-  "sec": 2.35,
+  "sec": 1.26,
   "fail": 6,
   "warn": 0,
   "dfm": 11,
@@ -28,15 +28,13 @@
   "n_lines": 443,
   "n_pours": 0,
   "repo": "8cvishnupriya-hash/esp32c3-wearable-ppg",
-  "source_path": "fabrication/gerbers.zip",
-  "repo_url": "https://github.com/8cvishnupriya-hash/esp32c3-wearable-ppg",
-  "source_url": "https://github.com/8cvishnupriya-hash/esp32c3-wearable-ppg/blob/HEAD/fabrication/gerbers.zip"
+  "source_path": "fabrication/gerbers.zip"
  },
  {
   "slug": "Aria-Watch__Aria-Watch-Borino-PCB",
   "status": "ok",
   "error": "",
-  "sec": 1.78,
+  "sec": 0.98,
   "fail": 6,
   "warn": 0,
   "dfm": 10,
@@ -61,15 +59,13 @@
   "n_lines": 243,
   "n_pours": 0,
   "repo": "Aria-Watch/Aria-Watch-Borino-PCB",
-  "source_path": "production/borino-v0.5-gerber.zip",
-  "repo_url": "https://github.com/Aria-Watch/Aria-Watch-Borino-PCB",
-  "source_url": "https://github.com/Aria-Watch/Aria-Watch-Borino-PCB/blob/HEAD/production/borino-v0.5-gerber.zip"
+  "source_path": "production/borino-v0.5-gerber.zip"
  },
  {
   "slug": "DuPAL-PAL-DUmper__DuPAL_Board__b1",
   "status": "ok",
   "error": "",
-  "sec": 2.47,
+  "sec": 1.31,
   "fail": 2,
   "warn": 2,
   "dfm": 12,
@@ -93,15 +89,13 @@
   "n_lines": 6949,
   "n_pours": 6,
   "repo": "DuPAL-PAL-DUmper/DuPAL_Board",
-  "source_path": "board/DuPal_DIP/gerbers/rev_0.zip",
-  "repo_url": "https://github.com/DuPAL-PAL-DUmper/DuPAL_Board",
-  "source_url": "https://github.com/DuPAL-PAL-DUmper/DuPAL_Board/blob/HEAD/board/DuPal_DIP/gerbers/rev_0.zip"
+  "source_path": "board/DuPal_DIP/gerbers/rev_0.zip"
  },
  {
   "slug": "DuPAL-PAL-DUmper__DuPAL_Board__b2",
   "status": "ok",
   "error": "",
-  "sec": 6.11,
+  "sec": 4.06,
   "fail": 5,
   "warn": 0,
   "dfm": 10,
@@ -125,15 +119,13 @@
   "n_lines": 2044,
   "n_pours": 0,
   "repo": "DuPAL-PAL-DUmper/DuPAL_Board",
-  "source_path": "board/DuPal_V3/gerbers/rev_1.zip",
-  "repo_url": "https://github.com/DuPAL-PAL-DUmper/DuPAL_Board",
-  "source_url": "https://github.com/DuPAL-PAL-DUmper/DuPAL_Board/blob/HEAD/board/DuPal_V3/gerbers/rev_1.zip"
+  "source_path": "board/DuPal_V3/gerbers/rev_1.zip"
  },
  {
   "slug": "MKme__ESP32",
   "status": "ok",
   "error": "",
-  "sec": 3.19,
+  "sec": 2.05,
   "fail": 2,
   "warn": 0,
   "dfm": 7,
@@ -154,15 +146,13 @@
   "n_lines": 6158,
   "n_pours": 0,
   "repo": "MKme/ESP32",
-  "source_path": "ESP-WROOM-32/Breakout Board/ESP32 WROOM-32 Breakout MKME.ORG/gerbers/ESP32 WROOM-32 Breakout MKME.ORG-B_Cu.zip",
-  "repo_url": "https://github.com/MKme/ESP32",
-  "source_url": "https://github.com/MKme/ESP32/blob/HEAD/ESP-WROOM-32/Breakout%20Board/ESP32%20WROOM-32%20Breakout%20MKME.ORG/gerbers/ESP32%20WROOM-32%20Breakout%20MKME.ORG-B_Cu.zip"
+  "source_path": "ESP-WROOM-32/Breakout Board/ESP32 WROOM-32 Breakout MKME.ORG/gerbers/ESP32 WROOM-32 Breakout MKME.ORG-B_Cu.zip"
  },
  {
   "slug": "Mahfuz-Sarker136__ESP32-S3-Custom-Hard",
   "status": "ok",
   "error": "",
-  "sec": 0.5,
+  "sec": 0.34,
   "fail": 3,
   "warn": 0,
   "dfm": 9,
@@ -184,15 +174,13 @@
   "n_lines": 80,
   "n_pours": 0,
   "repo": "Mahfuz-Sarker136/ESP32-S3-Custom-Hardware-Development-Board-with-Integrated-Si7021-Sensor",
-  "source_path": "Gerber.zip",
-  "repo_url": "https://github.com/Mahfuz-Sarker136/ESP32-S3-Custom-Hardware-Development-Board-with-Integrated-Si7021-Sensor",
-  "source_url": "https://github.com/Mahfuz-Sarker136/ESP32-S3-Custom-Hardware-Development-Board-with-Integrated-Si7021-Sensor/blob/HEAD/Gerber.zip"
+  "source_path": "Gerber.zip"
  },
  {
   "slug": "Prateek-elec__esp-devboard-prateek",
   "status": "ok",
   "error": "",
-  "sec": 0.62,
+  "sec": 0.37,
   "fail": 6,
   "warn": 0,
   "dfm": 11,
@@ -217,15 +205,13 @@
   "n_lines": 86,
   "n_pours": 0,
   "repo": "Prateek-elec/esp-devboard-prateek",
-  "source_path": "fabrication/esp32-c3-devboard-gerbers.zip",
-  "repo_url": "https://github.com/Prateek-elec/esp-devboard-prateek",
-  "source_url": "https://github.com/Prateek-elec/esp-devboard-prateek/blob/HEAD/fabrication/esp32-c3-devboard-gerbers.zip"
+  "source_path": "fabrication/esp32-c3-devboard-gerbers.zip"
  },
  {
   "slug": "Sh4rk-glitch__EGKey__b1",
   "status": "ok",
   "error": "",
-  "sec": 1.45,
+  "sec": 0.88,
   "fail": 4,
   "warn": 0,
   "dfm": 10,
@@ -248,15 +234,13 @@
   "n_lines": 1461,
   "n_pours": 0,
   "repo": "Sh4rk-glitch/EGKey",
-  "source_path": "EGKey Main File/pcbs/EGKeyGerb.zip",
-  "repo_url": "https://github.com/Sh4rk-glitch/EGKey",
-  "source_url": "https://github.com/Sh4rk-glitch/EGKey/blob/HEAD/EGKey%20Main%20File/pcbs/EGKeyGerb.zip"
+  "source_path": "EGKey Main File/pcbs/EGKeyGerb.zip"
  },
  {
   "slug": "Sh4rk-glitch__EGKey__b2",
   "status": "ok",
   "error": "",
-  "sec": 1.55,
+  "sec": 0.88,
   "fail": 4,
   "warn": 0,
   "dfm": 10,
@@ -279,15 +263,13 @@
   "n_lines": 1461,
   "n_pours": 0,
   "repo": "Sh4rk-glitch/EGKey",
-  "source_path": "pcbs/EGKeyGerb.zip",
-  "repo_url": "https://github.com/Sh4rk-glitch/EGKey",
-  "source_url": "https://github.com/Sh4rk-glitch/EGKey/blob/HEAD/pcbs/EGKeyGerb.zip"
+  "source_path": "pcbs/EGKeyGerb.zip"
  },
  {
   "slug": "Shahvlsi687__Industrial-ESP32-IoT-Cont",
   "status": "ok",
   "error": "",
-  "sec": 0.06,
+  "sec": 0.05,
   "fail": 0,
   "warn": 0,
   "dfm": 7,
@@ -305,15 +287,13 @@
   "n_lines": 0,
   "n_pours": 0,
   "repo": "Shahvlsi687/Industrial-ESP32-IoT-Controller-PCB",
-  "source_path": "(仓库根目录)",
-  "repo_url": "https://github.com/Shahvlsi687/Industrial-ESP32-IoT-Controller-PCB",
-  "source_url": "https://github.com/Shahvlsi687/Industrial-ESP32-IoT-Controller-PCB"
+  "source_path": "(仓库根目录)"
  },
  {
   "slug": "Shreyasnu7__esp32-kicad-sensor-board__b1",
   "status": "ok",
   "error": "",
-  "sec": 0.79,
+  "sec": 0.44,
   "fail": 4,
   "warn": 0,
   "dfm": 10,
@@ -336,15 +316,13 @@
   "n_lines": 545,
   "n_pours": 0,
   "repo": "Shreyasnu7/esp32-kicad-sensor-board",
-  "source_path": "cold-room-node/fabrication/cold-room-node_gerbers.zip",
-  "repo_url": "https://github.com/Shreyasnu7/esp32-kicad-sensor-board",
-  "source_url": "https://github.com/Shreyasnu7/esp32-kicad-sensor-board/blob/HEAD/cold-room-node/fabrication/cold-room-node_gerbers.zip"
+  "source_path": "cold-room-node/fabrication/cold-room-node_gerbers.zip"
  },
  {
   "slug": "Shreyasnu7__esp32-kicad-sensor-board__b2",
   "status": "ok",
   "error": "",
-  "sec": 0.7,
+  "sec": 0.47,
   "fail": 4,
   "warn": 0,
   "dfm": 10,
@@ -367,15 +345,13 @@
   "n_lines": 545,
   "n_pours": 0,
   "repo": "Shreyasnu7/esp32-kicad-sensor-board",
-  "source_path": "cold-room-node/fabrication/gerbers",
-  "repo_url": "https://github.com/Shreyasnu7/esp32-kicad-sensor-board",
-  "source_url": "https://github.com/Shreyasnu7/esp32-kicad-sensor-board/blob/HEAD/cold-room-node/fabrication/gerbers"
+  "source_path": "cold-room-node/fabrication/gerbers"
  },
  {
   "slug": "arm-n__esp32-s3-testboard",
   "status": "ok",
   "error": "",
-  "sec": 0.39,
+  "sec": 0.23,
   "fail": 1,
   "warn": 1,
   "dfm": 9,
@@ -397,15 +373,13 @@
   "n_lines": 76,
   "n_pours": 0,
   "repo": "arm-n/esp32-s3-testboard",
-  "source_path": "gerber",
-  "repo_url": "https://github.com/arm-n/esp32-s3-testboard",
-  "source_url": "https://github.com/arm-n/esp32-s3-testboard/blob/HEAD/gerber"
+  "source_path": "gerber"
  },
  {
   "slug": "electrified__rc2014-82c55-ide",
   "status": "ok",
   "error": "",
-  "sec": 1.42,
+  "sec": 0.81,
   "fail": 4,
   "warn": 0,
   "dfm": 8,
@@ -428,15 +402,13 @@
   "n_lines": 742,
   "n_pours": 0,
   "repo": "electrified/rc2014-82c55-ide",
-  "source_path": "gerbers",
-  "repo_url": "https://github.com/electrified/rc2014-82c55-ide",
-  "source_url": "https://github.com/electrified/rc2014-82c55-ide/blob/HEAD/gerbers"
+  "source_path": "gerbers"
  },
  {
   "slug": "electrified__rc2014-ym2149",
   "status": "ok",
   "error": "",
-  "sec": 1.53,
+  "sec": 0.84,
   "fail": 2,
   "warn": 0,
   "dfm": 9,
@@ -457,15 +429,13 @@
   "n_lines": 982,
   "n_pours": 0,
   "repo": "electrified/rc2014-ym2149",
-  "source_path": "gerbers/rc2014-ym2149-gerbers.zip",
-  "repo_url": "https://github.com/electrified/rc2014-ym2149",
-  "source_url": "https://github.com/electrified/rc2014-ym2149/blob/HEAD/gerbers/rc2014-ym2149-gerbers.zip"
+  "source_path": "gerbers/rc2014-ym2149-gerbers.zip"
  },
  {
   "slug": "embed108__ESP32-Battery-Sensor-Board",
   "status": "ok",
   "error": "",
-  "sec": 0.54,
+  "sec": 0.34,
   "fail": 4,
   "warn": 0,
   "dfm": 8,
@@ -488,15 +458,13 @@
   "n_lines": 145,
   "n_pours": 0,
   "repo": "embed108/ESP32-Battery-Sensor-Board",
-  "source_path": "Gerber_Assignment.zip",
-  "repo_url": "https://github.com/embed108/ESP32-Battery-Sensor-Board",
-  "source_url": "https://github.com/embed108/ESP32-Battery-Sensor-Board/blob/HEAD/Gerber_Assignment.zip"
+  "source_path": "Gerber_Assignment.zip"
  },
  {
   "slug": "fm4dd__picon-one-hw",
   "status": "ok",
   "error": "",
-  "sec": 15.77,
+  "sec": 8.03,
   "fail": 2,
   "warn": 1,
   "dfm": 14,
@@ -519,21 +487,20 @@
   "n_lines": 9388,
   "n_pours": 76,
   "repo": "fm4dd/picon-one-hw",
-  "source_path": "picon-one-gerber-v10a.zip",
-  "repo_url": "https://github.com/fm4dd/picon-one-hw",
-  "source_url": "https://github.com/fm4dd/picon-one-hw/blob/HEAD/picon-one-gerber-v10a.zip"
+  "source_path": "picon-one-gerber-v10a.zip"
  },
  {
   "slug": "gonzho000__chpc",
   "status": "ok",
   "error": "",
-  "sec": 3.15,
-  "fail": 1,
+  "sec": 2.15,
+  "fail": 2,
   "warn": 0,
   "dfm": 8,
-  "verdict": "不可直接下单 — 1 项越界，0 项踩线",
+  "verdict": "不可直接下单 — 2 项越界，0 项踩线",
   "fail_rules": [
-   "pad_trace"
+   "pad_trace",
+   "silk_on_pad"
   ],
   "warn_rules": [],
   "profile": "jlc-2l-1oz",
@@ -547,15 +514,13 @@
   "n_lines": 2001,
   "n_pours": 1,
   "repo": "gonzho000/chpc",
-  "source_path": "CHPC_v1.3_PCB_Gerber.zip",
-  "repo_url": "https://github.com/gonzho000/chpc",
-  "source_url": "https://github.com/gonzho000/chpc/blob/HEAD/CHPC_v1.3_PCB_Gerber.zip"
+  "source_path": "CHPC_v1.3_PCB_Gerber.zip"
  },
  {
   "slug": "harsh-hw-dev__PCB_DESIGN_ALTIUM__b1",
   "status": "ok",
   "error": "",
-  "sec": 0.1,
+  "sec": 0.11,
   "fail": 0,
   "warn": 0,
   "dfm": 7,
@@ -573,23 +538,22 @@
   "n_lines": 40,
   "n_pours": 0,
   "repo": "harsh-hw-dev/PCB_DESIGN_ALTIUM",
-  "source_path": "FR120N/Project Outputs for FR120N_MOSFET",
-  "repo_url": "https://github.com/harsh-hw-dev/PCB_DESIGN_ALTIUM",
-  "source_url": "https://github.com/harsh-hw-dev/PCB_DESIGN_ALTIUM/blob/HEAD/FR120N/Project%20Outputs%20for%20FR120N_MOSFET"
+  "source_path": "FR120N/Project Outputs for FR120N_MOSFET"
  },
  {
   "slug": "harsh-hw-dev__PCB_DESIGN_ALTIUM__b2",
   "status": "ok",
   "error": "",
-  "sec": 2.37,
-  "fail": 3,
+  "sec": 2.68,
+  "fail": 4,
   "warn": 0,
   "dfm": 9,
-  "verdict": "不可直接下单 — 3 项越界，0 项踩线",
+  "verdict": "不可直接下单 — 4 项越界，0 项踩线",
   "fail_rules": [
    "edge_copper",
    "pad_trace",
-   "mask_bridge"
+   "mask_bridge",
+   "silk_on_pad"
   ],
   "warn_rules": [],
   "profile": "jlc-2l-1oz",
@@ -603,15 +567,13 @@
   "n_lines": 444,
   "n_pours": 0,
   "repo": "harsh-hw-dev/PCB_DESIGN_ALTIUM",
-  "source_path": "RP2040_DEV/GERBER FILE/Project Outputs for RP_2040_Dev",
-  "repo_url": "https://github.com/harsh-hw-dev/PCB_DESIGN_ALTIUM",
-  "source_url": "https://github.com/harsh-hw-dev/PCB_DESIGN_ALTIUM/blob/HEAD/RP2040_DEV/GERBER%20FILE/Project%20Outputs%20for%20RP_2040_Dev"
+  "source_path": "RP2040_DEV/GERBER FILE/Project Outputs for RP_2040_Dev"
  },
  {
   "slug": "iamhabban-blip__airnode-s3__b1",
   "status": "ok",
   "error": "",
-  "sec": 0.86,
+  "sec": 0.49,
   "fail": 6,
   "warn": 0,
   "dfm": 11,
@@ -636,15 +598,13 @@
   "n_lines": 245,
   "n_pours": 0,
   "repo": "iamhabban-blip/airnode-s3",
-  "source_path": "fab/airnode-gerbers.zip",
-  "repo_url": "https://github.com/iamhabban-blip/airnode-s3",
-  "source_url": "https://github.com/iamhabban-blip/airnode-s3/blob/HEAD/fab/airnode-gerbers.zip"
+  "source_path": "fab/airnode-gerbers.zip"
  },
  {
   "slug": "iamhabban-blip__airnode-s3__b2",
   "status": "ok",
   "error": "",
-  "sec": 0.83,
+  "sec": 0.47,
   "fail": 6,
   "warn": 0,
   "dfm": 11,
@@ -669,22 +629,21 @@
   "n_lines": 245,
   "n_pours": 0,
   "repo": "iamhabban-blip/airnode-s3",
-  "source_path": "fab/gerbers",
-  "repo_url": "https://github.com/iamhabban-blip/airnode-s3",
-  "source_url": "https://github.com/iamhabban-blip/airnode-s3/blob/HEAD/fab/gerbers"
+  "source_path": "fab/gerbers"
  },
  {
   "slug": "jlcjak__sonic_camera__b1",
   "status": "ok",
   "error": "",
-  "sec": 1.73,
-  "fail": 4,
+  "sec": 6.01,
+  "fail": 5,
   "warn": 0,
   "dfm": 12,
-  "verdict": "不可直接下单 — 4 项越界，0 项踩线",
+  "verdict": "不可直接下单 — 5 项越界，0 项踩线",
   "fail_rules": [
    "tht_annular_min",
    "mask_bridge",
+   "silk_on_pad",
    "stencil_area_ratio",
    "stencil_aspect_ratio"
   ],
@@ -700,22 +659,21 @@
   "n_lines": 502,
   "n_pours": 0,
   "repo": "jlcjak/sonic_camera",
-  "source_path": "mfg/main/soniccam_main_gerbers.zip",
-  "repo_url": "https://github.com/jlcjak/sonic_camera",
-  "source_url": "https://github.com/jlcjak/sonic_camera/blob/HEAD/mfg/main/soniccam_main_gerbers.zip"
+  "source_path": "mfg/main/soniccam_main_gerbers.zip"
  },
  {
   "slug": "jlcjak__sonic_camera__b2",
   "status": "ok",
   "error": "",
-  "sec": 1.55,
-  "fail": 4,
+  "sec": 6.06,
+  "fail": 5,
   "warn": 0,
   "dfm": 12,
-  "verdict": "不可直接下单 — 4 项越界，0 项踩线",
+  "verdict": "不可直接下单 — 5 项越界，0 项踩线",
   "fail_rules": [
    "tht_annular_min",
    "mask_bridge",
+   "silk_on_pad",
    "stencil_area_ratio",
    "stencil_aspect_ratio"
   ],
@@ -731,15 +689,13 @@
   "n_lines": 502,
   "n_pours": 0,
   "repo": "jlcjak/sonic_camera",
-  "source_path": "mfg/main/gerbers",
-  "repo_url": "https://github.com/jlcjak/sonic_camera",
-  "source_url": "https://github.com/jlcjak/sonic_camera/blob/HEAD/mfg/main/gerbers"
+  "source_path": "mfg/main/gerbers"
  },
  {
   "slug": "kanishqtanwar35-hub__esp32s3-usb-imu-b",
   "status": "ok",
   "error": "",
-  "sec": 1.3,
+  "sec": 0.73,
   "fail": 5,
   "warn": 0,
   "dfm": 11,
@@ -763,15 +719,13 @@
   "n_lines": 207,
   "n_pours": 0,
   "repo": "kanishqtanwar35-hub/esp32s3-usb-imu-board",
-  "source_path": "hardware/fabrication/gerbers",
-  "repo_url": "https://github.com/kanishqtanwar35-hub/esp32s3-usb-imu-board",
-  "source_url": "https://github.com/kanishqtanwar35-hub/esp32s3-usb-imu-board/blob/HEAD/hardware/fabrication/gerbers"
+  "source_path": "hardware/fabrication/gerbers"
  },
  {
   "slug": "kishore2797__esp32-voice-relay-kicad__b1",
   "status": "ok",
   "error": "",
-  "sec": 0.7,
+  "sec": 0.31,
   "fail": 5,
   "warn": 0,
   "dfm": 11,
@@ -795,15 +749,13 @@
   "n_lines": 137,
   "n_pours": 0,
   "repo": "kishore2797/esp32-voice-relay-kicad",
-  "source_path": "phase1/fab/voice_switch_phase1_gerbers.zip",
-  "repo_url": "https://github.com/kishore2797/esp32-voice-relay-kicad",
-  "source_url": "https://github.com/kishore2797/esp32-voice-relay-kicad/blob/HEAD/phase1/fab/voice_switch_phase1_gerbers.zip"
+  "source_path": "phase1/fab/voice_switch_phase1_gerbers.zip"
  },
  {
   "slug": "kishore2797__esp32-voice-relay-kicad__b2",
   "status": "ok",
   "error": "",
-  "sec": 0.88,
+  "sec": 0.52,
   "fail": 3,
   "warn": 0,
   "dfm": 10,
@@ -825,23 +777,22 @@
   "n_lines": 193,
   "n_pours": 0,
   "repo": "kishore2797/esp32-voice-relay-kicad",
-  "source_path": "phase2/fab/voice_switch_phase2_gerbers.zip",
-  "repo_url": "https://github.com/kishore2797/esp32-voice-relay-kicad",
-  "source_url": "https://github.com/kishore2797/esp32-voice-relay-kicad/blob/HEAD/phase2/fab/voice_switch_phase2_gerbers.zip"
+  "source_path": "phase2/fab/voice_switch_phase2_gerbers.zip"
  },
  {
   "slug": "krishnaverma24__CUSTOM-4-LAYER-ESP32",
   "status": "ok",
   "error": "",
-  "sec": 1.44,
-  "fail": 5,
+  "sec": 0.99,
+  "fail": 6,
   "warn": 0,
   "dfm": 10,
-  "verdict": "不可直接下单 — 5 项越界，0 项踩线",
+  "verdict": "不可直接下单 — 6 项越界，0 项踩线",
   "fail_rules": [
    "trace_width",
    "pad_trace",
    "mask_bridge",
+   "silk_on_pad",
    "stencil_area_ratio",
    "stencil_aspect_ratio"
   ],
@@ -857,22 +808,21 @@
   "n_lines": 679,
   "n_pours": 0,
   "repo": "krishnaverma24/CUSTOM-4-LAYER-ESP32",
-  "source_path": "Gerber_ESP32-TUTORIAL-4-LAYER_PCB_ESP32-TUTORIAL-4-LAYER_2026-07-06.zip",
-  "repo_url": "https://github.com/krishnaverma24/CUSTOM-4-LAYER-ESP32",
-  "source_url": "https://github.com/krishnaverma24/CUSTOM-4-LAYER-ESP32/blob/HEAD/Gerber_ESP32-TUTORIAL-4-LAYER_PCB_ESP32-TUTORIAL-4-LAYER_2026-07-06.zip"
+  "source_path": "Gerber_ESP32-TUTORIAL-4-LAYER_PCB_ESP32-TUTORIAL-4-LAYER_2026-07-06.zip"
  },
  {
   "slug": "limingjie__MJs-PCB-Ruler",
   "status": "ok",
   "error": "",
-  "sec": 3.43,
-  "fail": 2,
+  "sec": 2.8,
+  "fail": 3,
   "warn": 0,
   "dfm": 9,
-  "verdict": "不可直接下单 — 2 项越界，0 项踩线",
+  "verdict": "不可直接下单 — 3 项越界，0 项踩线",
   "fail_rules": [
    "edge_copper",
-   "mask_bridge"
+   "mask_bridge",
+   "silk_on_pad"
   ],
   "warn_rules": [],
   "profile": "jlc-2l-1oz",
@@ -886,15 +836,13 @@
   "n_lines": 683,
   "n_pours": 0,
   "repo": "limingjie/MJs-PCB-Ruler",
-  "source_path": "MJ's PCB Ruler - Gerber.zip",
-  "repo_url": "https://github.com/limingjie/MJs-PCB-Ruler",
-  "source_url": "https://github.com/limingjie/MJs-PCB-Ruler/blob/HEAD/MJ%27s%20PCB%20Ruler%20-%20Gerber.zip"
+  "source_path": "MJ's PCB Ruler - Gerber.zip"
  },
  {
   "slug": "mbeayou__esp32-hifi-bluetooth-speaker-",
   "status": "ok",
   "error": "",
-  "sec": 2.89,
+  "sec": 1.47,
   "fail": 2,
   "warn": 0,
   "dfm": 8,
@@ -915,15 +863,13 @@
   "n_lines": 82,
   "n_pours": 0,
   "repo": "mbeayou/esp32-hifi-bluetooth-speaker-pcb-board",
-  "source_path": "(仓库根目录)",
-  "repo_url": "https://github.com/mbeayou/esp32-hifi-bluetooth-speaker-pcb-board",
-  "source_url": "https://github.com/mbeayou/esp32-hifi-bluetooth-speaker-pcb-board"
+  "source_path": "(仓库根目录)"
  },
  {
   "slug": "meet-aule__aule-hw",
   "status": "ok",
   "error": "",
-  "sec": 14.52,
+  "sec": 7.87,
   "fail": 7,
   "warn": 0,
   "dfm": 15,
@@ -949,23 +895,22 @@
   "n_lines": 1562,
   "n_pours": 2,
   "repo": "meet-aule/aule-hw",
-  "source_path": "hardware/fab/esp32-audio-module-gerbers.zip",
-  "repo_url": "https://github.com/meet-aule/aule-hw",
-  "source_url": "https://github.com/meet-aule/aule-hw/blob/HEAD/hardware/fab/esp32-audio-module-gerbers.zip"
+  "source_path": "hardware/fab/esp32-audio-module-gerbers.zip"
  },
  {
   "slug": "moksh-pcb-design__ESP32-WROOM-32-Devel",
   "status": "ok",
   "error": "",
-  "sec": 0.58,
-  "fail": 3,
+  "sec": 0.42,
+  "fail": 4,
   "warn": 0,
   "dfm": 7,
-  "verdict": "不可直接下单 — 3 项越界，0 项踩线",
+  "verdict": "不可直接下单 — 4 项越界，0 项踩线",
   "fail_rules": [
    "edge_copper",
    "pad_trace",
-   "mask_bridge"
+   "mask_bridge",
+   "silk_on_pad"
   ],
   "warn_rules": [],
   "profile": "jlc-2l-1oz",
@@ -979,24 +924,23 @@
   "n_lines": 690,
   "n_pours": 0,
   "repo": "moksh-pcb-design/ESP32-WROOM-32-Development-Board-4Layer",
-  "source_path": "Manufacturing_Files/GERBER_FILE.zip",
-  "repo_url": "https://github.com/moksh-pcb-design/ESP32-WROOM-32-Development-Board-4Layer",
-  "source_url": "https://github.com/moksh-pcb-design/ESP32-WROOM-32-Development-Board-4Layer/blob/HEAD/Manufacturing_Files/GERBER_FILE.zip"
+  "source_path": "Manufacturing_Files/GERBER_FILE.zip"
  },
  {
   "slug": "neogeodev__NeoChips__b1",
   "status": "ok",
   "error": "",
-  "sec": 0.21,
-  "fail": 4,
+  "sec": 0.12,
+  "fail": 5,
   "warn": 0,
   "dfm": 9,
-  "verdict": "不可直接下单 — 4 项越界，0 项踩线",
+  "verdict": "不可直接下单 — 5 项越界，0 项踩线",
   "fail_rules": [
    "tht_annular_min",
    "edge_copper",
    "pad_trace",
-   "mask_bridge"
+   "mask_bridge",
+   "silk_on_pad"
   ],
   "warn_rules": [],
   "profile": "jlc-2l-1oz",
@@ -1010,23 +954,22 @@
   "n_lines": 402,
   "n_pours": 7,
   "repo": "neogeodev/NeoChips",
-  "source_path": "NEO-244/NEO-244_A - CADCAM.ZIP",
-  "repo_url": "https://github.com/neogeodev/NeoChips",
-  "source_url": "https://github.com/neogeodev/NeoChips/blob/HEAD/NEO-244/NEO-244_A%20-%20CADCAM.ZIP"
+  "source_path": "NEO-244/NEO-244_A - CADCAM.ZIP"
  },
  {
   "slug": "neogeodev__NeoChips__b2",
   "status": "ok",
   "error": "",
-  "sec": 0.33,
-  "fail": 3,
+  "sec": 0.17,
+  "fail": 4,
   "warn": 0,
   "dfm": 7,
-  "verdict": "不可直接下单 — 3 项越界，0 项踩线",
+  "verdict": "不可直接下单 — 4 项越界，0 项踩线",
   "fail_rules": [
    "trace_width",
    "edge_copper",
-   "pad_trace"
+   "pad_trace",
+   "silk_on_pad"
   ],
   "warn_rules": [],
   "profile": "jlc-2l-1oz",
@@ -1040,15 +983,13 @@
   "n_lines": 1046,
   "n_pours": 0,
   "repo": "neogeodev/NeoChips",
-  "source_path": "NEO-257/NEO-257A.ZIP",
-  "repo_url": "https://github.com/neogeodev/NeoChips",
-  "source_url": "https://github.com/neogeodev/NeoChips/blob/HEAD/NEO-257/NEO-257A.ZIP"
+  "source_path": "NEO-257/NEO-257A.ZIP"
  },
  {
   "slug": "openhp__HeatPumpController",
   "status": "ok",
   "error": "",
-  "sec": 2.99,
+  "sec": 2.26,
   "fail": 5,
   "warn": 0,
   "dfm": 9,
@@ -1072,15 +1013,13 @@
   "n_lines": 1911,
   "n_pours": 0,
   "repo": "openhp/HeatPumpController",
-  "source_path": "Valden_HeatPumpController_Gerber.zip",
-  "repo_url": "https://github.com/openhp/HeatPumpController",
-  "source_url": "https://github.com/openhp/HeatPumpController/blob/HEAD/Valden_HeatPumpController_Gerber.zip"
+  "source_path": "Valden_HeatPumpController_Gerber.zip"
  },
  {
   "slug": "pablov55__Beginner-s-Guide-to-KiCad",
   "status": "ok",
   "error": "",
-  "sec": 0.07,
+  "sec": 0.05,
   "fail": 2,
   "warn": 1,
   "dfm": 8,
@@ -1103,15 +1042,13 @@
   "n_lines": 13,
   "n_pours": 0,
   "repo": "pablov55/Beginner-s-Guide-to-KiCad",
-  "source_path": "tutorial file",
-  "repo_url": "https://github.com/pablov55/Beginner-s-Guide-to-KiCad",
-  "source_url": "https://github.com/pablov55/Beginner-s-Guide-to-KiCad/blob/HEAD/tutorial%20file"
+  "source_path": "tutorial file"
  },
  {
   "slug": "pphughes__dktronics",
   "status": "ok",
   "error": "",
-  "sec": 0.23,
+  "sec": 0.13,
   "fail": 0,
   "warn": 0,
   "dfm": 7,
@@ -1129,15 +1066,13 @@
   "n_lines": 542,
   "n_pours": 0,
   "repo": "pphughes/dktronics",
-  "source_path": "Gerber.zip",
-  "repo_url": "https://github.com/pphughes/dktronics",
-  "source_url": "https://github.com/pphughes/dktronics/blob/HEAD/Gerber.zip"
+  "source_path": "Gerber.zip"
  },
  {
   "slug": "ragavi05052006__ESP32-IoT-Sensor-Board",
   "status": "ok",
   "error": "",
-  "sec": 0.19,
+  "sec": 0.11,
   "fail": 3,
   "warn": 1,
   "dfm": 8,
@@ -1161,15 +1096,13 @@
   "n_lines": 83,
   "n_pours": 0,
   "repo": "ragavi05052006/ESP32-IoT-Sensor-Board-KiCad",
-  "source_path": "(仓库根目录)",
-  "repo_url": "https://github.com/ragavi05052006/ESP32-IoT-Sensor-Board-KiCad",
-  "source_url": "https://github.com/ragavi05052006/ESP32-IoT-Sensor-Board-KiCad"
+  "source_path": "(仓库根目录)"
  },
  {
   "slug": "sentairanger__ESP32-Controller",
   "status": "ok",
   "error": "",
-  "sec": 1.09,
+  "sec": 0.73,
   "fail": 3,
   "warn": 0,
   "dfm": 7,
@@ -1191,15 +1124,13 @@
   "n_lines": 5080,
   "n_pours": 0,
   "repo": "sentairanger/ESP32-Controller",
-  "source_path": "esp32_2.zip",
-  "repo_url": "https://github.com/sentairanger/ESP32-Controller",
-  "source_url": "https://github.com/sentairanger/ESP32-Controller/blob/HEAD/esp32_2.zip"
+  "source_path": "esp32_2.zip"
  },
  {
   "slug": "sidoh__espmh_pcb",
   "status": "ok",
   "error": "",
-  "sec": 0.08,
+  "sec": 0.06,
   "fail": 0,
   "warn": 0,
   "dfm": 7,
@@ -1217,15 +1148,13 @@
   "n_lines": 23,
   "n_pours": 0,
   "repo": "sidoh/espmh_pcb",
-  "source_path": "gerber",
-  "repo_url": "https://github.com/sidoh/espmh_pcb",
-  "source_url": "https://github.com/sidoh/espmh_pcb/blob/HEAD/gerber"
+  "source_path": "gerber"
  },
  {
   "slug": "tjko__tiny-picoprobe",
   "status": "ok",
   "error": "",
-  "sec": 8.02,
+  "sec": 4.31,
   "fail": 3,
   "warn": 0,
   "dfm": 13,
@@ -1247,15 +1176,13 @@
   "n_lines": 6278,
   "n_pours": 1,
   "repo": "tjko/tiny-picoprobe",
-  "source_path": "kerbers/tiny-picoprobe-v1.1.zip",
-  "repo_url": "https://github.com/tjko/tiny-picoprobe",
-  "source_url": "https://github.com/tjko/tiny-picoprobe/blob/HEAD/kerbers/tiny-picoprobe-v1.1.zip"
+  "source_path": "kerbers/tiny-picoprobe-v1.1.zip"
  },
  {
   "slug": "transistorfet__computie__b1",
   "status": "ok",
   "error": "",
-  "sec": 16.02,
+  "sec": 8.7,
   "fail": 4,
   "warn": 0,
   "dfm": 11,
@@ -1278,15 +1205,13 @@
   "n_lines": 20810,
   "n_pours": 1,
   "repo": "transistorfet/computie",
-  "source_path": "hardware/68k-SBC/revisions/68kBoard-rev0.zip",
-  "repo_url": "https://github.com/transistorfet/computie",
-  "source_url": "https://github.com/transistorfet/computie/blob/HEAD/hardware/68k-SBC/revisions/68kBoard-rev0.zip"
+  "source_path": "hardware/68k-SBC/revisions/68kBoard-rev0.zip"
  },
  {
   "slug": "transistorfet__computie__b2",
   "status": "ok",
   "error": "",
-  "sec": 14.96,
+  "sec": 8.61,
   "fail": 6,
   "warn": 0,
   "dfm": 12,
@@ -1311,15 +1236,13 @@
   "n_lines": 16597,
   "n_pours": 13,
   "repo": "transistorfet/computie",
-  "source_path": "hardware/68k-SMT/revisions/68k-SMT-rev1.zip",
-  "repo_url": "https://github.com/transistorfet/computie",
-  "source_url": "https://github.com/transistorfet/computie/blob/HEAD/hardware/68k-SMT/revisions/68k-SMT-rev1.zip"
+  "source_path": "hardware/68k-SMT/revisions/68k-SMT-rev1.zip"
  },
  {
   "slug": "transistorfet__z280",
   "status": "ok",
   "error": "",
-  "sec": 8.57,
+  "sec": 4.87,
   "fail": 3,
   "warn": 0,
   "dfm": 9,
@@ -1341,8 +1264,6 @@
   "n_lines": 1434,
   "n_pours": 0,
   "repo": "transistorfet/z280",
-  "source_path": "hardware/Z280-SBC/revisions/Z280-SBC-rev1.zip",
-  "repo_url": "https://github.com/transistorfet/z280",
-  "source_url": "https://github.com/transistorfet/z280/blob/HEAD/hardware/Z280-SBC/revisions/Z280-SBC-rev1.zip"
+  "source_path": "hardware/Z280-SBC/revisions/Z280-SBC-rev1.zip"
  }
 ]

@@ -2,7 +2,8 @@
 """把 validation/results.json + manifest.json 渲染成 docs/real-boards.md。
 
 含：去重口径（44 条目→40 唯一包→38 独立设计/35 仓库）、逐板表（带真实 repo/路径链接）、
-规则×板命中矩阵（F=fail，w=warn）、10 条人工复核（覆盖全部 10 条命中过 fail 的规则）。
+规则×板命中矩阵（F=fail，w=warn）、随机抽样 10 项越界人工看图判定表（固定种子），
+以及附：按规则定向复核 10 条（覆盖全部 10 条命中过 fail 的规则）。
 
     python tools/make_real_boards_report.py
 """
@@ -63,6 +64,53 @@ REVIEWS = [
 ]
 
 
+# 随机抽样 10 项：抽样框 = validation/results.json 中 44 条目全部 FAIL 明细（当前 160 条），
+# random.Random(20261220).sample(160, 10)，不按规则分层。判定只看 Gerber 几何 + 官方工艺档。
+# (slug, rule, measured, limit, verdict, basis)
+SAMPLES = [
+    ('transistorfet__computie__b2', 'mask_bridge', '-0.100 mm（P56↔P64）', '0.200 mm',
+     '**工艺档偏严**（同网缝合孔）',
+     '板角安装孔 Ø5.4 mm 焊环（P64）内嵌 8 颗 Ø0.8 mm 缝合过孔（P55–P63），同一块铜；'
+     '开窗本就必须合并，Gerber 无网络名、未把内嵌过孔并入大焊盘才被判成两盘无桥。'),
+    ('Mahfuz-Sarker136__ESP32-S3-Custom-Hard', 'mask_bridge', '-1.711 mm（P25↔P105）', '0.100 mm',
+     '**真问题**（4 层档）',
+     'P105 的阻焊开窗是 4.0 mm 自定义 RoundRect（F_Mask 光圈 ±2.0 mm，单边外扩 1.70 mm），'
+     '把相邻 0.64 mm 间距的 P25 开窗整块盖住；放大图里两开窗相交处无桥。若非有意露大铜，需收回开窗。'),
+    ('pablov55__Beginner-s-Guide-to-KiCad', 'silk_on_pad', '4 处（161 段丝印）', '0 处',
+     '**真问题**（提醒级）',
+     '放大图：位号“R2”笔画与 45° 丝印线直接穿过 P0/P3 等 4 个焊盘开窗（P0 处丝印线压住开窗约 1/3），'
+     '厂里会裁字/印成断字；挪位号或缩字号即可。'),
+    ('Prateek-elec__esp-devboard-prateek', 'tht_annular_min', '0.050 mm @ P18', '0.150 mm',
+     '**真问题**',
+     '4 层档插件孔：P18 焊盘 Ø0.400 mm / 孔 Ø0.300 mm，环宽仅 0.050 mm；放大图里环宽明显薄于'
+     '旁边 P19/P22 等，钻偏易破环。焊盘加到 Ø0.50–0.60 mm 或缩孔到 Ø0.20 mm 即可。'),
+    ('iamhabban-blip__airnode-s3__b2', 'silk_on_pad', '96 处（931 段丝印）', '0 处',
+     '**真问题**（提醒级）',
+     '放大图：两条长丝印线在 P0 开窗内交叉成 X 形并贯穿 P1 附近焊盘；同板共 96 个开窗被丝印覆盖，'
+     '属成片压盘，厂里会大范围裁丝印；建议删掉/移走该图形。'),
+    ('kishore2797__esp32-voice-relay-kicad__b2', 'silk_on_pad', '50 处（2082 段丝印）', '0 处',
+     '**真问题**（提醒级）',
+     '放大图：白色“SWITCH”大字压在 P165 焊盘开窗上，W 的竖笔贯穿焊盘；同板共 50 处，'
+     '丝印会被裁成断字，影响位号识读。'),
+    ('sentairanger__ESP32-Controller', 'edge_copper', '-0.875 mm @ B6', '0.300 mm',
+     '**工艺档偏严**（板外孤立微铜点）',
+     'B6 是底层 Ø0.075 mm 独立圆点（无走线、无电气连接），位于板框外 0.84 mm；放大图里板边虚线在圆点下方，'
+     '裁板时即被切掉，不是可焊焊盘，不构成板边铜间距风险。'),
+    ('iamhabban-blip__airnode-s3__b2', 'stencil_area_ratio', '0.65 @ P32', '0.66',
+     '**真问题**（临界）',
+     '放大图：一排长条焊盘（开口 0.150×1.000 mm，P32 等），按 0.10 mm 标准钢网面积比 0.65，'
+     '仅差 0.01；换 0.08 mm 钢网或开口放大 1.5% 即过，属真实但轻微、可解。'),
+    ('fm4dd__picon-one-hw', 'mask_bridge', '-0.102 mm @ P179↔P180', '0.200 mm',
+     '**工艺档偏严**（同坐标重复焊盘）',
+     '放大图只看到 1 个 Ø1.5 mm 圆盘（P180）；P179 与 P180 同坐标、同尺寸、同孔、同 net N157，'
+     '是同一焊盘被重复 flash；单个开窗不存在“桥”，规则把重盘当两盘配对。'),
+    ('tjko__tiny-picoprobe', 'trace_width', '0.010 mm（0.4 mil）@ N89 顶层', '0.100 mm',
+     '**工艺档偏严**（铜层 logo 图形）',
+     '放大图是“hardware”花体字轮廓（0.4 mil 线宽）画在顶层铜上，不是功能走线；'
+     '蚀刻后这类艺术线本来就会变淡/断开，不影响功能，规则无法区分图形线与走线。'),
+]
+
+
 def main():
     res = json.load(io.open(RES, encoding='utf-8'))
     man = json.load(io.open(MAN, encoding='utf-8'))
@@ -75,6 +123,7 @@ def main():
     secs = sorted(r['sec'] for r in ok)
     frules = collections.Counter(x for r in ok for x in r.get('fail_rules', []))
     wrules = collections.Counter(x for r in ok for x in r.get('warn_rules', []))
+    total_fail = sum(r.get('fail', 0) for r in ok)
 
     hashes = collections.Counter(m.get('content_hash') for m in man)
     design_groups = collections.defaultdict(list)
@@ -168,7 +217,35 @@ def main():
         A('| `%s` | %s | %d | %d | %d |'
           % (rule, ' | '.join(cells), nb, frules.get(rule, 0), wrules.get(rule, 0)))
     A('')
-    A('## 10 条人工复核（覆盖全部 10 条命中过 fail 的规则）')
+    A('## 随机抽样 10 项越界人工看图（固定种子，给判定率）')
+    A('')
+    A('- 抽样框：`validation/results.json` 里 44 条目全部 FAIL 明细（当前 %d 条）；'
+      '`random.Random(20261220).sample(%d, 10)` 简单随机抽样，不按规则分层。' % (total_fail, total_fail))
+    A('- 看图方式：按 Gerber 反数据几何重绘每条附近 100–520 mil 的放大图（焊盘/阻焊开窗/丝印/铜层/铺铜），'
+      '逐条看重叠关系；没有原工程与网络表。')
+    A('- 判定口径：**真问题** = 按公开工艺档确实越界、可能造成制板/贴装/外观后果；'
+      '**工艺档偏严** = 主要由规则口径或 Gerber 数据限制（无网络名、重复图元、铜层图形线）造成，'
+      '换更宽档或人工看图后不构成缺陷。')
+    A('')
+    A('| # | 规则 | 板（repo） | 实测值 | 下限 | 人工判定 | 放大看图依据 |')
+    A('|---|---|---|---|---|---|---|')
+    for i, (slug, rule, meas, lim, verdict, why) in enumerate(SAMPLES, 1):
+        m = mby.get(slug, {})
+        A('| %d | `%s` | `%s` | %s | %s | %s | %s |'
+          % (i, rule, m.get('repo', slug), meas, lim, verdict, why))
+    A('')
+    n_s_true = sum(1 for x in SAMPLES if '真问题' in x[4])
+    n_s_fp = len(SAMPLES) - n_s_true
+    A('**抽样小计**：真问题 **%d/%d（%d%%）**（其中 3 条丝印属提醒级、#8 临界差 0.01），'
+      '工艺档偏严/非真 **%d/%d（%d%%）**（#1 同网缝合孔、#7 板外微铜点、#9 同坐标重盘、#10 铜层 logo）。'
+      % (n_s_true, len(SAMPLES), round(100.0 * n_s_true / len(SAMPLES)),
+         n_s_fp, len(SAMPLES), round(100.0 * n_s_fp / len(SAMPLES))))
+    A('')
+    A('> 计数说明：`151 FAIL` 是 2026-12-18 快照；12-19 修丝印 FS/MO 换算后 9 块板新增 `silk_on_pad`，'
+      '当前重跑为 `%d FAIL / %d WARN`（`silk_on_pad` %d、`mask_bridge` %d）。'
+      % (total_fail, sum(r.get('warn', 0) for r in ok), frules.get('silk_on_pad', 0), frules.get('mask_bridge', 0)))
+    A('')
+    A('## 附：按规则定向复核 10 条（非随机，覆盖全部 10 条命中过 fail 的规则）')
     A('')
     A('复核方式：只看 Gerber 反数据几何（焊盘/走线/开窗/铜区/坐标），**没有**原工程与网络表——'
       '所以给"真 / 真·临界 / 误报倾向 / 待确认"，不替设计师拍板。')
@@ -185,7 +262,7 @@ def main():
     n_hold = len(REVIEWS) - n_true - n_fp
     A('**复核小计**：真 %d（#2 提醒级、#3/#5/#6/#7 临界或可解）、待确认 %d（#1 封装重叠/有意无桥）、'
       '误报倾向 %d（#4 同网未认出、#8 铜层图形线、#9/#10 铺铜碎块）——'
-      '这也是"151 条 FAIL 不能直接当 151 个缺陷"的依据。' % (n_true, n_hold, n_fp))
+      '这也是"%d 条 FAIL 不能直接当 %d 个缺陷"的依据。' % (n_true, n_hold, n_fp, total_fail, total_fail))
     A('')
     A('## 怎么读这些命中（误报/边界提示）')
     A('')
@@ -198,8 +275,8 @@ def main():
       '无网络名 → `pad_trace` / `pour_*` 的"同网跳过"只能靠几何接触反推，'
       '部分同网焊盘-走线没认出来就会按异网报（偏保守、易多报，见复核 #4/#9/#10）；'
       '无钢网/阻焊/钻孔层时各自 notes 写"未查"，不假装查过。')
-    A('- **这批板的价值**在"解析鲁棒性 + 不崩溃 + 缺数据/口径不漏底"，不在"151 条 FAIL 都是真错"；'
-      '要拿真问题请用 EDA 私有导出（带位号/网络名）或人工看图复核。')
+    A('- **这批板的价值**在"解析鲁棒性 + 不崩溃 + 缺数据/口径不漏底"，不在"%d 条 FAIL 都是真错"；'
+      '要拿真问题请用 EDA 私有导出（带位号/网络名）或人工看图复核。' % total_fail)
     A('- 仍不做的边界照旧：3D 高度/对形干涉（无高度/外壳）、阻抗/串扰/EMI、直接报价；'
       '内层只查线宽/铜到板边（inner_scope 说明）；底层贴片焊盘计入 pads 但底层阻焊开窗未单独匹配，'
       '开窗扩展量按默认近似。')
