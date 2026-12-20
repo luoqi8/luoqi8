@@ -9,7 +9,7 @@
 | 开源交付：GitHub 公开仓库 | 公开仓库：https://github.com/luoqi8/luoqi8（代码 + 16 套回归 + 44 板验证数据/脚本） | ✅ |
 | 中文 README | `README.md` | ✅ |
 | 目标验收表 | 本文件 | ✅ |
-| 至少 3 个可运行的测试案例（安装步骤 / 运行命令 / 预期结果） | `cases/case1~4`（几何 + DRC + `expected.json`，GTO 见 case1~3；case4 为 4 层合成板、无 GTO 且 DRC 空结果已注明）；运行命令见 README §3；预期结果见下表 | ✅ |
+| 至少 3 个可运行的测试案例（安装步骤 / 运行命令 / 预期结果） | `cases/case1~4`（几何 + DRC + `expected.json`，GTO 见 case1~3；case4 为 4 层合成板、无 GTO 且 DRC 空结果已注明）；运行命令见 README §2；预期结果见下表 | ✅ |
 | 可复现：不依赖预设结果 | 测试断言的是"计数/级别/覆盖/出图完整性"这类结构指标，不是截图 | ✅ |
 | 有可交付的系统形态（非脚本片段） | 三层都在：`app.py` 本地检测台（拖文件→检测→看结论）、`run.py` 一条命令全流程、`dfmkit/render.py` 单文件 HTML 报告（俯视图 + 定位 + 筛选/联动） | ✅ |
 | 真实接入 EDA 工程 | cases/case1~3 由 `tools/export.py` 走**嘉立创 EDA 专业版（lceda-pro）命令行会话桥**从真实工程导出（`lceda-pro.exe open → invoke --code-file ×5 → session close`，脚本在编辑器扩展命令空间里执行；不是编辑器内置的导出菜单/导出 CLI 命令）；重导出与 `cases/case3` 逐项一致（焊盘 101 = 97 铜 + 4 机械孔 / 走线 229 / 过孔 52 / DRC 54）。case4 为合成板（`tools/make_case4.py` 已注明）；另 44 块验证板来自 GitHub 公开 Gerber（`docs/real-boards.md`） | ✅ |
