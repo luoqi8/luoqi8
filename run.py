@@ -25,14 +25,28 @@
     # 1) 导出原工程 → 改前报告；2) 拷一份副本、把可改的落上去（原工程一个字节不动）；
     # 3) 重新导出副本；4) 重算；5) 与改前报告做差集 → out/fix/repair.md。
     # 副本在 out/fix/<名字>.eprj3，打开它就是改好的工程；回滚见 dfmkit/repair.py。
+
+批量检测（一次跑多块板，逐包独立、失败不拖累全局）：
+
+    python run.py --many boards/                    # 目录里的 zip 递归逐包查
+    python run.py --many "boards/*.zip" --out out/batch
+    python run.py --many a.zip b.zip --profile jlc-2l-1oz --timeout 120
+
+    # 每个包装到 <out>/batch/<包名>/（默认；给了 --out 就直接放在 <out>/<包名>/），
+    # 汇总表写 batch.csv（Excel 可直接开）和 batch.md。
+    # 单包失败或超时只记在那一行，其余包照常检查；--many 只接受 --out/--profile/--timeout。
+    # 退出码：0 = 所有包都检测完成（板子本身判 FAIL 也算完成）；
+    #         1 = 至少一个包检测失败或超时；2 = 用法/输入有误（路径不存在、glob 没匹配到、
+    #         目录里既没有 zip 也没有板数据、--many 与其他入口参数混用）。
 """
-import argparse, io, json, os, subprocess, sys, time
+import argparse, csv, io, json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
 from dfmkit import recheck, render, repair
-from dfmkit.pipeline import analyse, verdict
+from dfmkit.core import Report
+from dfmkit.pipeline import analyse, locate, verdict
 
 
 def export_from_eda(project, out_dir, extra):
@@ -87,7 +101,7 @@ def fix_loop(a):
     if not a.project:
         sys.exit('--fix 要写回工程，必须给 --project（修复改的是工程，不是 Gerber 包）')
     src = os.path.abspath(a.project)
-    out = os.path.abspath(a.out)
+    out = os.path.abspath(a.out or 'out')
     os.makedirs(out, exist_ok=True)
     name = a.name or os.path.splitext(os.path.basename(src))[0]
     extra = [x for x in a.export_args.split() if x]
@@ -196,10 +210,347 @@ def fix_loop(a):
     return rc
 
 
+# ---------- 批量检测 ----------
+
+def _slug(text):
+    """包名 → 安全目录名（Windows 非法字符、空白、保留设备名都处理掉）。"""
+    s = (text or '').strip()
+    s = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', '_', s)
+    s = re.sub(r'\s+', '_', s).strip('._ ')
+    if not s:
+        s = 'board'
+    stem = s.split('.')[0].upper()
+    reserved = ({'CON', 'PRN', 'AUX', 'NUL'}
+                | {'COM%d' % i for i in range(1, 10)}
+                | {'LPT%d' % i for i in range(1, 10)})
+    if stem in reserved:
+        s = '_' + s
+    return s[:80]
+
+
+def _zip_walk(root):
+    out = []
+    for d, dirs, fs in os.walk(root):
+        dirs[:] = sorted(x for x in dirs if not x.startswith('.') and x != '__pycache__')
+        for f in sorted(fs):
+            if f.lower().endswith('.zip'):
+                out.append(os.path.join(d, f))
+    out.sort(key=lambda p: os.path.relpath(p, root).replace('\\', '/').lower())
+    return out
+
+
+def _is_board_dir(d):
+    """不往深处找：目录自身或常规的 geometry/、gerber/ 子目录里有板数据。"""
+    def gerberish(files):
+        return any(f.lower().endswith(('.gtl', '.gbl', '.gko', '.gto', '.drl')) for f in files)
+    if os.path.exists(os.path.join(d, 'board_final.json')):
+        return True
+    try:
+        top = os.listdir(d)
+    except OSError:
+        return False
+    if gerberish(top):
+        return True
+    if os.path.exists(os.path.join(d, 'geometry', 'board_final.json')):
+        return True
+    ger = os.path.join(d, 'gerber')
+    if os.path.isdir(ger):
+        try:
+            if gerberish(os.listdir(ger)):
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def _collect_nozip(d, out, depth=0):
+    """没 zip 的目录树：自己/子目录是一块板就收下，否则往下找（最多 4 层）。"""
+    if _is_board_dir(d):
+        out.append(d)
+        return True
+    if depth >= 4:
+        return False
+    try:
+        subs = [os.path.join(d, x) for x in sorted(os.listdir(d))
+                if not x.startswith('.') and x != '__pycache__'
+                and os.path.isdir(os.path.join(d, x))]
+    except OSError:
+        return False
+    found = False
+    for s in subs:
+        if _collect_nozip(s, out, depth + 1):
+            found = True
+    return found
+
+
+def _accept_dir(src, out, errors):
+    zs = _zip_walk(src)
+    if zs:
+        out.extend(zs)          # 目录里有 zip 就按 zip 逐包（不把目录本身再当一块板）
+        return
+    got = []
+    _collect_nozip(src, got)
+    if got:
+        out.extend(got)
+    else:
+        errors.append('%s：目录里没有 .zip，也没找到板数据（board_final.json 或 Gerber 层）' % src)
+
+
+def _collect_packages(items):
+    """展开 --many 的输入（目录 / glob / zip 文件）→ (包路径列表, 输入错误列表)。"""
+    import glob
+    pkgs, errors = [], []
+    for item in items:
+        if os.path.isdir(item):
+            _accept_dir(item, pkgs, errors)
+        elif os.path.isfile(item):
+            if item.lower().endswith('.zip'):
+                pkgs.append(item)
+            else:
+                errors.append('%s：只有 .zip 文件能当一个包（目录请直接给目录）' % item)
+        elif any(ch in item for ch in '*?['):
+            hits = sorted(h for h in glob.glob(item, recursive=True)
+                          if os.path.isdir(h) or (os.path.isfile(h) and h.lower().endswith('.zip')))
+            if not hits:
+                errors.append('%s：没有匹配到 zip 文件或目录' % item)
+            for h in hits:
+                if os.path.isdir(h):
+                    _accept_dir(h, pkgs, errors)
+                else:
+                    pkgs.append(h)
+        else:
+            errors.append('%s：路径不存在' % item)
+    seen, uniq = set(), []
+    for p in pkgs:
+        ap = os.path.abspath(p)
+        k = os.path.normcase(ap)
+        if k not in seen:
+            seen.add(k)
+            uniq.append(ap)
+    return uniq, errors
+
+
+def _assign_slugs(pkgs):
+    """包名做目录名；重名（不分大小写，Windows 下是同一个目录）依次加 -2、-3。"""
+    used, out = set(), []
+    for p in pkgs:
+        base = os.path.basename(p.rstrip('\\/'))
+        if p.lower().endswith('.zip'):
+            base = base[:-4]
+        stem = _slug(base)
+        slug, n = stem, 1
+        while slug.lower() in used:
+            n += 1
+            slug = '%s-%d' % (stem, n)
+        used.add(slug.lower())
+        out.append(slug)
+    return out
+
+
+def _zip_rel(name):
+    """zip 内路径 → 安全的相对路径（挡 ../、绝对路径、盘符）。"""
+    segs = [s for s in (name or '').replace('\\', '/').split('/')
+            if s and s not in ('.', '..') and ':' not in s]
+    return os.path.join(*segs) if segs else ''
+
+
+def _extract_zip(zp, dest):
+    """解包到临时目录，供与检测台同一套 locate 判定数据源。调用方负责清理 dest。"""
+    with zipfile.ZipFile(zp) as z:
+        for n in z.namelist():
+            rel = _zip_rel(n)
+            if not rel or n.endswith('/'):
+                continue
+            dst = os.path.join(dest, rel)
+            if not os.path.abspath(dst).startswith(os.path.abspath(dest) + os.sep):
+                continue
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with z.open(n) as s, open(dst, 'wb') as f:
+                shutil.copyfileobj(s, f)
+
+
+def _package_cmd(src, slug, profile, outdir):
+    """单包检查命令：子进程跑、参数与直接跑 run.py 单板入口一致。src 是目录。"""
+    cmd = [sys.executable, os.path.abspath(__file__), '--out', outdir]
+    tail = ['--name', slug] + (['--profile', profile] if profile else [])
+    # 与检测台同一套 locate：有 board_final.json 走私有导出（--dir），否则走 Gerber 通用入口
+    try:
+        gdir, drc_p, silk_p, _ = locate(src)
+    except Exception:
+        gdir, drc_p, silk_p = src, None, None
+    if os.path.exists(os.path.join(gdir, 'board_final.json')):
+        args = ['--dir', gdir]
+        if drc_p:
+            args += ['--drc', drc_p]
+        if silk_p:
+            args += ['--silk', silk_p]
+    else:
+        args = ['--gerber', src]
+        if drc_p:
+            args += ['--drc', drc_p]
+        if silk_p:
+            args += ['--silk', silk_p]
+    return cmd + args + tail
+
+
+def _tail(text, n=2, width=300):
+    lines = [ln.strip() for ln in (text or '').splitlines() if ln.strip()]
+    s = ' | '.join(lines[-n:]) if lines else ''
+    return s if len(s) <= width else s[:width - 1] + '…'
+
+
+def render_batch_md(rows, n, profile, root, total_s):
+    ok_rows = [r for r in rows if r['ok']]
+    tot = {k: sum(r[k] for r in ok_rows) for k in ('fail', 'warn', 'blind')}
+    esc = lambda x: str(x).replace('|', '\\|').replace('\n', ' ')
+    L = ['# 批量检测汇总', '',
+         '- 输入：%d 块板（成功 %d，失败 %d）' % (n, len(ok_rows), n - len(ok_rows)),
+         '- 工艺档案：%s' % (profile or '自动（按层数挑：有内层用多层档）'),
+         '- 输出目录：`%s`' % root,
+         '- 合计（仅成功包）：FAIL %d · WARN %d · DRC 盲区 %d'
+         % (tot['fail'], tot['warn'], tot['blind']),
+         '- 总耗时：%.1fs' % total_s, '',
+         '| 包名 | 结论 | FAIL | WARN | 盲区 | 耗时 | 错误 |',
+         '|---|---|---:|---:|---:|---:|---|']
+    for r in rows:
+        name = '[%s](%s/report.html)' % (r['slug'], r['slug']) if r['ok'] else r['slug']
+        if r['ok']:
+            cells = [name, esc(r['verdict']), str(r['fail']), str(r['warn']), str(r['blind']),
+                     '%.1fs' % r['elapsed'], '']
+        else:
+            cells = [name, esc(r['verdict']), '—', '—', '—', '%.1fs' % r['elapsed'],
+                     esc(r['error'])]
+        L.append('| ' + ' | '.join(cells) + ' |')
+    L += ['', '> 失败/超时的包不计入合计；逐包明细在各自子目录的 report.html（成功包）。', '']
+    return '\n'.join(L)
+
+
+def many(a):
+    """--many：目录 / glob / zip 列表逐包检查，汇总 batch.csv 与 batch.md。"""
+    t0 = time.time()
+    root = os.path.abspath(a.out) if a.out else os.path.abspath(os.path.join('out', 'batch'))
+    pkgs, problems = _collect_packages(a.many)
+    if problems:
+        for e in problems:
+            print('输入有误：%s' % e, file=sys.stderr)
+        print('--many 用法：python run.py --many <目录|glob|zip ...> [--out 汇总目录] '
+              '[--profile 档案] [--timeout 秒]', file=sys.stderr)
+        return 2
+    if not pkgs:
+        print('没有找到可检测的 zip 或目录', file=sys.stderr)
+        return 2
+    timeout = a.timeout if (a.timeout and a.timeout > 0) else 120.0
+    os.makedirs(root, exist_ok=True)
+    slugs = _assign_slugs(pkgs)
+    env = dict(os.environ)
+    env['PYTHONIOENCODING'] = 'utf-8'
+    env['PYTHONUTF8'] = '1'
+    n = len(pkgs)
+    print('批量检测：%d 块板 → %s（单包超时 %gs）' % (n, root, timeout))
+    rows = []
+    for i, (src, slug) in enumerate(zip(pkgs, slugs), 1):
+        outdir = os.path.join(root, slug)
+        shutil.rmtree(outdir, ignore_errors=True)   # 清掉同名旧产物，免把上一轮 report 当本轮
+        os.makedirs(outdir, exist_ok=True)
+        t1 = time.time()
+        timed_out = False
+        stdout = stderr = ''
+        extract_err = ''
+        tmp = None
+        try:
+            board = src
+            if src.lower().endswith('.zip'):
+                tmp = tempfile.mkdtemp(prefix='dfm-many-')
+                try:
+                    _extract_zip(src, tmp)   # 与检测台一致：解开后按同一套 locate 判数据源
+                except Exception as e:
+                    extract_err = '不是有效的 zip：%s' % e
+                else:
+                    board = tmp
+            if not extract_err:
+                cmd = _package_cmd(board, slug, a.profile, outdir)
+                try:
+                    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       cwd=ROOT, timeout=timeout, env=env,
+                                       encoding='utf-8', errors='replace')
+                    rc, stdout, stderr = p.returncode, p.stdout or '', p.stderr or ''
+                except subprocess.TimeoutExpired as e:
+                    timed_out = True
+                    rc = None
+                    txt = lambda b: '' if b is None else (
+                        b.decode('utf-8', 'replace') if isinstance(b, bytes) else b)
+                    stdout, stderr = txt(e.stdout), txt(e.stderr)
+                except OSError as e:
+                    rc, stderr = -1, str(e)
+        finally:
+            if tmp:
+                shutil.rmtree(tmp, ignore_errors=True)
+        elapsed = time.time() - t1
+
+        ok = False
+        fail = warn = blind = ''
+        err = ''
+        if extract_err:
+            verdict_s = '检测失败'
+            err = extract_err
+        elif timed_out:
+            verdict_s = '超时'
+            err = '单包超时（>%gs）' % timeout
+        elif rc != 0:
+            verdict_s = '检测失败'
+            err = _tail(stderr) or _tail(stdout, 3) or ('退出码 %s' % rc)
+        else:
+            try:
+                with open(os.path.join(outdir, 'report.json'), encoding='utf-8') as f:
+                    rep = Report.from_dict(json.load(f))
+                c = rep.counts()
+                fail, warn = c['fail'], c['warn']
+                blind = len([x for x in rep.by(source='dfm')
+                             if not x.covered_by and x.severity in ('fail', 'warn')])
+                verdict_s = verdict(rep)
+                ok = True
+            except Exception as e:
+                verdict_s = '检测失败'
+                err = '没有读到 report.json：%s' % e
+        rows.append({'slug': slug, 'src': src, 'verdict': verdict_s, 'fail': fail, 'warn': warn,
+                     'blind': blind, 'elapsed': elapsed, 'error': err, 'ok': ok})
+        if ok:
+            print('[%d/%d] %s … FAIL %d / WARN %d / 盲区 %d（%.1fs）'
+                  % (i, n, slug, fail, warn, blind, elapsed))
+        else:
+            print('[%d/%d] %s … %s：%s' % (i, n, slug, verdict_s, err))
+
+    csv_path = os.path.join(root, 'batch.csv')
+    with open(csv_path, 'w', encoding='utf-8-sig', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['包名', '源', '结论', 'FAIL', 'WARN', '盲区', '耗时s', '错误', '产物目录'])
+        for r in rows:
+            w.writerow([r['slug'], r['src'], r['verdict'], r['fail'], r['warn'], r['blind'],
+                        '%.1f' % r['elapsed'], r['error'], r['slug']])
+    total_s = time.time() - t0
+    md_path = os.path.join(root, 'batch.md')
+    with open(md_path, 'w', encoding='utf-8') as f:
+        f.write(render_batch_md(rows, n, a.profile, root, total_s))
+
+    ok_rows = [r for r in rows if r['ok']]
+    bad = n - len(ok_rows)
+    tot = {k: sum(r[k] for r in ok_rows) for k in ('fail', 'warn', 'blind')}
+    print('\n共 %d 块：成功 %d，失败/超时 %d；成功包合计 FAIL %d · WARN %d · DRC 盲区 %d'
+          % (n, len(ok_rows), bad, tot['fail'], tot['warn'], tot['blind']))
+    print('汇总表：%s' % md_path)
+    print('明细表：%s' % csv_path)
+    print('逐包报告：%s/<包名>/report.html' % root)
+    print('总耗时 %.1fs' % total_s)
+    if bad:
+        print('有 %d 个包未完成检测，详见上表与 batch.csv 的「错误」列' % bad)
+    return 1 if bad else 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description='DFM Agent 流水线入口')
     ap.add_argument('--project', help='EDA 工程文件；给了就先导出')
-    ap.add_argument('--out', default='out', help='输出目录（默认 out/）')
+    ap.add_argument('--out', default=None,
+                    help='输出目录（默认：单板 out/，批量 out/batch/）')
     ap.add_argument('--case', help='直接跑仓库自带案例（case1/case2/case3/case4）')
     ap.add_argument('--dir', help='已有几何数据目录')
     ap.add_argument('--gerber', help='Gerber/Excellon 包（zip 或目录），任何 EDA 导出的都行')
@@ -214,12 +565,27 @@ def main(argv=None):
     ap.add_argument('--fix', action='store_true',
                     help='受限自动修复闭环：改前报告 → 副本落改动 → 重新导出 → 复核（需要 --project）')
     ap.add_argument('--fix-pcb', help='工程里有多个 PCB 时指定（名称/文件名/序号）')
+    ap.add_argument('--many', nargs='+', metavar='路径',
+                    help='批量检测：目录 / glob / zip 列表，逐包独立检查并汇总 batch.csv、batch.md')
+    ap.add_argument('--timeout', type=float, default=120.0,
+                    help='批量模式单包超时秒数（默认 120）')
     a = ap.parse_args(argv)
+
+    if a.many:
+        bad = [flag for flag, v in (
+            ('--project', a.project), ('--case', a.case), ('--dir', a.dir),
+            ('--gerber', a.gerber), ('--drc', a.drc), ('--silk', a.silk),
+            ('--name', a.name), ('--export-args', a.export_args), ('--open', a.open),
+            ('--recheck', a.recheck), ('--fix', a.fix), ('--fix-pcb', a.fix_pcb)) if v]
+        if bad:
+            ap.error('--many 只接受 --out / --profile / --timeout，不能和 %s 同用'
+                     % ' / '.join(bad))
+        return many(a)
 
     if a.fix:
         return fix_loop(a)
 
-    out = os.path.abspath(a.out)
+    out = os.path.abspath(a.out or 'out')
     os.makedirs(out, exist_ok=True)
     t0 = time.time()
 

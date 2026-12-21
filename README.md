@@ -44,6 +44,8 @@ start_dfm_console.bat         # Windows 也可双击；支持 --port 8080 --no-o
 
 **预期结果（`cases/case3`）**：窗口打印检测台地址和上传目录，浏览器自动打开；把 `cases/case3` 整个目录拖进虚线框，点「开始检测」，结论卡显示 `不可直接下单`（8 项越界，4 项踩线，即 FAIL 8 / WARN 4；DFM 检出的 12 项里 9 项为 DRC 盲区）；点「打开完整报告」可看俯视图与定位。可拖入：整套导出目录或 zip、任何 EDA 导出的 Gerber 压缩包（走通用入口）、或单个 `board_final.json`（降级检查，报告头写明缺数据）。若提示 `app.py exited abnormally`，把 `python` 加入 PATH 即可。
 
+检测台一次只查一块板：拖入多于 1 个 zip、或 zip 与其他文件混放时，「开始检测」会被禁用并在文件列表下方提示；多块板批量查用命令行 `--many`（见路径二）。
+
 ### 路径二：命令行，一条命令出报告
 
 ```bash
@@ -56,8 +58,14 @@ python run.py --case case3 --out out/case3 --open
 # 3) 任何 EDA 导出的 Gerber/钻孔压缩包（不装 EDA、不需 board_final.json）
 python run.py --gerber cases/case3/gerber/Gerber.zip --out out/gb --open
 
-# 四案例回归（安装步骤/运行命令/预期结果见 §3；期望全部 PASS、退出码 0）
+# 4) 批量：目录（递归找 zip）/ glob / zip 列表逐包独立查，失败与超时只记自己那一行
+python run.py --many boards/                        # 默认逐包落到 out/batch/<包名>/
+python run.py --many "boards/*.zip" --out out/batch
+python run.py --many a.zip b.zip --profile jlc-2l-1oz --timeout 120
+
+# 四案例回归 + 批量检测自检（安装步骤/运行命令/预期结果见 §3；期望全部 PASS、退出码 0）
 python tests/run_cases.py
+python tests/run_batch.py
 ```
 
 输出 `report.html`（单文件、无 CDN、双击可开；俯视图 + 违规定位，可按 FAIL/WARN/DFM/DRC/DRC 盲区筛选）以及 `report.md` / `report.json` / `report.txt`。每条 fail/warn 都带实测值、下限、余量、坐标或位号、改法。case3 的覆盖对照为：
@@ -66,6 +74,8 @@ python tests/run_cases.py
 合计：FAIL 8 / WARN 4（DRC 来源 3 条，DFM 来源 20 条）
 覆盖对照：DFM 检出 12 项，其中 3 项 DRC 亦能检出、9 项为 DRC 盲区
 ```
+
+批量检测（`--many`）：`<out>` 默认为 `out/batch`，给了 `--out` 就直接用该目录；每个包一个子目录 `<包名>/`（含 `report.html/md/json/txt`，重名依次加 `-2`、`-3`），根目录另写 `batch.csv`（列：包名、源、结论、FAIL、WARN、盲区、耗时s、错误、产物目录；UTF-8 带 BOM，Excel 可直接开）与 `batch.md`（表格带各包报告链接与合计）。目录输入递归收 `.zip`，没有 zip 时按目录里的板数据找（有 `board_final.json` 走私有导出，否则 Gerber 通用入口）；zip 解开后走与检测台同一套判定（整套数据 zip 也能合并 DRC）。`--many` 只接受 `--out / --profile / --timeout`；退出码：`0` 全部检测完成（板子本身判 FAIL 也算完成），`1` 有包检测失败或超时，`2` 用法或输入有误。自检：`python tests/run_batch.py`。
 
 ### 路径三：AI Agent、二次复核与受限修复
 
@@ -147,6 +157,7 @@ python -m dfmkit.solve                         # 候选工艺档受限求解
 - **自动修复受限**：只改白名单 5 类且只加大，写回工程副本；其余类只给改法不自动改；Gerber 入口无法写回工程。
 - **求解器受限**：`solve.py` 只枚举候选工艺档并接 `--fix`，不是通用多目标最优，不搜布局、不改器件位置。
 - **近似口径**：阻焊桥按焊盘开窗间隙近似，未考虑异形焊盘与开窗联通；钢网按单一厚度折算，不做开孔内缩与锡膏补偿；椭圆焊盘用胶囊/矩形近似。
+- **批量检测是逐包串行**：`--many` 每包一个独立子进程、默认单包超时 120 s（`--timeout` 可调），失败或超时的包只记自己那一行；不做并发，也不把多块板并成一份报告；只接受 `--out / --profile / --timeout`（`--case/--project/--dir/--gerber/--fix/--recheck/--open` 等仍走单板）。检测台仍一次一块板，多个 zip 或 zip 混放会被拦下并指向 `--many`。
 - **未覆盖**：Mark 点、拼板间距、孔铜厚、板厚孔径比、器件极性与朝向。
 - **AI 接入**：内核运行期零模型依赖；厂商 API 真实运行记录需自备 key，当前 `agent/VERIFY.md` 多为 SKIP，仅有本机 DeepSeek 会话实测 PASS。
 

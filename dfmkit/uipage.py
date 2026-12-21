@@ -55,6 +55,9 @@ header .sub b{color:var(--ink)}
 #run{display:flex;align-items:center;gap:12px;padding:0 16px 18px}
 #msg{font-size:12.5px;color:var(--dim)}
 #msg.err{color:var(--fail)}
+.mhint{margin:0 16px 12px;padding:8px 11px;font-size:12px;line-height:1.65;color:var(--warn);
+  background:#fff7e8;border:1px solid #f0d9a8;border-radius:6px}
+.mhint code{background:#f6ecd8;padding:1px 5px;border-radius:3px;font-size:11.5px}
 #res{display:none}
 .vd{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;
   align-items:center;gap:16px;flex-wrap:wrap}
@@ -109,6 +112,7 @@ footer{color:var(--dim);font-size:11.5px;padding:24px 4px 0;text-align:center}
 
   <div class="card">
     <div class="files" id="list"></div>
+    <div class="mhint" id="mh" style="display:none"></div>
     <div class="row">
       <div class="fld"><label>工艺档案</label><select id="prof"></select></div>
       <div class="fld"><label>项目名（可选）</label><input id="name" placeholder="例如 555-BreathLight"></div>
@@ -160,7 +164,25 @@ function render(){
     d.querySelector('.x').onclick = function(){ state.splice(i,1); render(); };
     box.appendChild(d);
   });
-  document.getElementById('go').disabled = state.length === 0;
+  document.getElementById('go').disabled = state.length === 0 || checkMix();
+}
+
+// 一次只查一块板：多个 zip 或 zip 混着别的文件时不放行，并指到命令行的 --many
+function checkMix(){
+  var box = document.getElementById('mh');
+  var zips = state.filter(function(it){ return /\.zip$/i.test(it.path); }).length;
+  var html = '';
+  if (zips >= 2){
+    html = '检测台一次只查<b>一块板</b>：现在有 ' + zips + ' 个 zip，混在一起不会逐块检查。' +
+           '请只留一个 zip；多块板批量查用命令行 <code>python run.py --many &lt;目录&gt;</code>' +
+           '（每块板单独出报告，另汇总 batch.csv / batch.md）。';
+  } else if (zips === 1 && state.length > 1){
+    html = '检测台一次只查<b>一块板</b>：zip 请单独上传，不要和其他文件混在一起（其他文件会干扰解包）。' +
+           '多块板批量查用 <code>python run.py --many &lt;目录&gt;</code>。';
+  }
+  box.innerHTML = html;
+  box.style.display = html ? 'block' : 'none';
+  return !!html;
 }
 
 function addFiles(list){
@@ -239,6 +261,7 @@ function msg(t, err){
 }
 
 document.getElementById('go').onclick = function(){
+  if (checkMix()) return;
   var go = document.getElementById('go');
   go.disabled = true;
   document.getElementById('spin').classList.add('on');

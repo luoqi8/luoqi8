@@ -6,7 +6,7 @@
 
 | 要求 | 本仓库的落实 | 状态 |
 |---|---|---|
-| 开源交付：GitHub 公开仓库 | 公开仓库：https://github.com/luoqi8/luoqi8（代码 + 16 套回归 + 44 板验证数据/脚本） | ✅ |
+| 开源交付：GitHub 公开仓库 | 公开仓库：https://github.com/luoqi8/luoqi8（代码 + 17 套回归 + 44 板验证数据/脚本） | ✅ |
 | 中文 README | `README.md` | ✅ |
 | 目标验收表 | 本文件 | ✅ |
 | 至少 3 个可运行的测试案例（安装步骤 / 运行命令 / 预期结果） | `cases/case1~4`（几何 + DRC + `expected.json`，GTO 见 case1~3；case4 为 4 层合成板、无 GTO 且 DRC 空结果已注明）；运行命令见 README §2；预期结果见下表 | ✅ |
@@ -65,6 +65,8 @@
 | 面向 AI Agent 的标准接入（MCP + Skill） | `python -m dfmkit.mcp_server` + `tests/run_mcp.py` | stdio JSON-RPC：initialize/tools/list/tools/call；5 个只读工具；EDA 与 Gerber 两条链；复核 noop/不可比；修复计划只算不写；四类错误路径；18 项断言进 CI | ✅ |
 | 多模型厂商兼容（同一任务实测记录） | `agent/providers.json` + `llm_agent.py` + `verify_vendors.py` + `tests/run_agent_vendors.py` | 13 家预设 / 3 协议族（openai 兼容 11、anthropic、gemini）；本地 mock 三家协议真实回包形状，同一任务两轮闭环（dfm_scan 命中 FAIL 8 / WARN 4 / drc_blind 9）13 家全过；真实 API 记录器按 key 逐家写 `agent/VERIFY.md`（无 key 如实 SKIP） | ✅ |
 | 44 条目真实开源板 Gerber 验证（40 唯一包/38 独立设计，35 仓库） | `tools/validate_real_boards.py` + `validation/manifest.json` + `docs/real-boards.md` | GitHub 35 个公开仓库/44 条目已提交 Gerber（去重口径见报告；链接 44/44 HTTP 200）；首轮 27/44 跑通 → 修 4 个真实 bug（KiCad6 X2、Altium 词序、单面板/独立 D03、cost None）→ 44/44 跑通，0 崩溃；160 FAIL/6 WARN 分布、随机抽 10 项人工判定表（真 6 / 工艺档偏严 4）与误报口径在报告里逐条说明 | ✅ |
+| 多块板批量检测（一次跑一批） | `python run.py --many <目录 / glob / zip>` + `tests/run_batch.py` | 9 包混合（zip、解包 Gerber 目录、整套数据目录与 zip、嵌套目录 zip、重名、坏 zip）：8 成功 1 坏包隔离（重名得 dup、dup-2；坏包不拖垮后续）；整套数据目录/zip 都是 FAIL 8 / WARN 4 / 盲区 9（source=eda），Gerber 入口 FAIL 8 / WARN 1 / 盲区 9；`batch.csv` 9 行 + `batch.md` 合计 FAIL 64 · WARN 14 · 盲区 72；退出码 `0` 全完成 / `1` 有失败或超时 / `2` 用法或输入有误；超时包不留旧 report | ✅ |
+| 检测台不混捡多块板 | `dfmkit/uipage.py` 的 `checkMix()` | 拖入 2 个 zip、或 zip 混其他文件时禁用「开始检测」并提示用 `run.py --many`；单 zip、普通多文件不受影响（无头 Edge 验过） | ✅ |
 | 电气载流/器件限高（可选数据规则） | `electrical.json` / `heights.json` + `tests/run_extra.py` | VBUS 20mil@2A→需 30.8mil FAIL；U3 9.5mm>限高 5mm FAIL；无数据 notes 写未查、不出规则；旧 4 案例计数不变（规则 24 核心 + 2 可选=26） | ✅ |
 | 受限方案求解（④⑤缩口径补强） | `python -m dfmkit.solve` + `tests/run_extra.py` | 枚举候选工艺档→逐档评估→按(残留 DFM fail, 告警, 成本粗估)选优→solve.md/json+next --fix；case3 唯一档、可自动修 2、残留 3；2 档对照测试选中放宽档；口径写明"不是通用多目标最优" | ✅ |
 | 索引不改变结论 | 同上：200 条随机线段 + 600 个随机点 | 网格版 `seg_gap`/`contains` 与逐边全遍历/`poly_contains` 逐位相同（含多边形缺口）；case1 全量规则 0.62 s（全遍历 7 s 量级） | ✅ |
@@ -90,6 +92,8 @@ case3 的注入清单与命中对照：见 `docs/evidence.md`。case4 的注入�
 只是 DRC 盲区多 3 项——因为 Gerber 里没有厂家的 DRC 结果，那 3 条只能由 DFM 自己兜；
 而"整套数据"多出的 1 个 FAIL（器件到板边）与 2 个 WARN（器件间距、插件-贴片）反过来暴露了
 Gerber 包的信息缺口：没有位号就判不了贴装，报告里会写明这一点，不是静默少几条。
+
+批量检测由 `tests/run_batch.py` 覆盖四组断言：混合输入（9 包 = 6 个 Gerber 入口成功包 + 2 个整套数据目录/zip + 1 个坏 zip，8 成功 1 失败，坏包只记自己那一行）、glob 与默认输出目录、输入/用法错误（退出码 2）、单包超时（退出码 1，且旧的同名 `report.json` 被清掉）。`--many` 的目录与 zip 输入都走与检测台相同的 `locate` 判定，所以整套数据的目录和 zip 给出同一组 FAIL 8 / WARN 4 / 盲区 9；检测台前端在多个 zip 或 zip 混放时会禁用按钮并指向 `--many`。
 
 ## 四、复现步骤
 
@@ -150,6 +154,12 @@ python run.py --project "/path/to/板.eprj3" --fix --out out/fix --recheck out/r
 # 4k. 成本粗估与 2D 结构（拼板手算对齐 / 刻度单调 / 起步价托底 / 本体重叠分级 / 安装孔让位）
 python tests/run_cost.py
 python run.py --case case1 --out out/case1     # 报告尾段有「成本粗估（不是报价）」
+
+# 4l. 批量检测（逐包独立、坏包/超时隔离；汇总 batch.csv 与 batch.md）
+python run.py --many cases/case3/gerber/Gerber.zip
+# 期望：退出码 0，out/batch/Gerber/report.html + out/batch/batch.csv、batch.md（FAIL 8 / WARN 1 / 盲区 9）
+python tests/run_batch.py
+# 期望：4 项全 PASS，退出码 0（混合输入 9 包 8 成功 1 坏包；glob；用法错误退出码 2；超时退出码 1）
 
 # 5. 单案例、指定工艺档案（不要 HTML）
 python -m dfmkit.cli --dir cases/case3/geometry \
