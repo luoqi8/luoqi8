@@ -58,7 +58,24 @@ header .sub b{color:var(--ink)}
 .mhint{margin:0 16px 12px;padding:8px 11px;font-size:12px;line-height:1.65;color:var(--warn);
   background:#fff7e8;border:1px solid #f0d9a8;border-radius:6px}
 .mhint code{background:#f6ecd8;padding:1px 5px;border-radius:3px;font-size:11.5px}
+.mhint.batch{color:#0e5138;background:#f1f8f4;border-color:#bcd8c9}
+.mhint.batch code{background:#e2f0e8}
+.fld input:disabled{background:#f4f5f3;color:#8a958f}
 #res{display:none}
+.btwrap{padding:2px 16px 14px;overflow-x:auto}
+.bt{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px}
+.bt th{text-align:left;color:var(--dim);font-weight:600;font-size:11.5px;padding:7px 6px;
+  border-bottom:1px solid var(--line);white-space:nowrap}
+.bt td{padding:7px 6px;border-bottom:1px solid #f0f2f0;vertical-align:top}
+.bt tr:last-child td{border-bottom:0}
+.bt .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bt .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3d4a45}
+.bt .vd2{font-weight:600;line-height:1.45}
+.bt .vd2.bad{color:var(--fail)} .bt .vd2.mid{color:var(--warn)}
+.bt .vd2.ok{color:var(--board)} .bt .vd2.run{color:var(--dim);font-weight:400}
+.bt .er{color:var(--fail);font-size:11.5px;line-height:1.45;margin-top:2px;word-break:break-word}
+.bt .go2{color:var(--board);font-weight:600;text-decoration:none;white-space:nowrap}
+.bt .go2:hover{text-decoration:underline}
 .vd{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;
   align-items:center;gap:16px;flex-wrap:wrap}
 .vd .v{font-size:19px;font-weight:650}
@@ -101,7 +118,7 @@ footer{color:var(--dim);font-size:11.5px;padding:24px 4px 0;text-align:center}
       <path d="M8 30v6a4 4 0 004 4h24a4 4 0 004-4v-6"/>
     </svg>
     <div class="t1">把数据拖到这里</div>
-    <div class="t2">Gerber 压缩包（任何 EDA 导出的都行）、<code>tools/export.py</code> 导出的那几个文件、整个目录，或者它们的 zip</div>
+    <div class="t2">Gerber 压缩包（任何 EDA 导出的都行）、<code>tools/export.py</code> 导出的那几个文件、整个目录，或者它们的 zip；多个 zip 会逐块排队检查</div>
     <div class="pick">
       <button class="btn" id="bf">选择文件</button>
       <button class="btn" id="bd">选择文件夹</button>
@@ -115,11 +132,12 @@ footer{color:var(--dim);font-size:11.5px;padding:24px 4px 0;text-align:center}
     <div class="mhint" id="mh" style="display:none"></div>
     <div class="row">
       <div class="fld"><label>工艺档案</label><select id="prof"></select></div>
-      <div class="fld"><label>项目名（可选）</label><input id="name" placeholder="例如 555-BreathLight"></div>
+      <div class="fld"><label id="lname">项目名（可选）</label><input id="name" placeholder="例如 555-BreathLight"></div>
     </div>
     <div class="hint" id="hint">
       最省事的路子：把厂里/EDA 导出的 <b>Gerber 压缩包</b> 直接丢进来，不装 EDA 也能查。<br>
-      有嘉立创 EDA 的私有导出时给 <code>board_final.json</code> 更准；<em>再加 drc.json 和 GTO 才有覆盖对照与丝印检查</em>。
+      有嘉立创 EDA 的私有导出时给 <code>board_final.json</code> 更准；<em>再加 drc.json 和 GTO 才有覆盖对照与丝印检查</em>。<br>
+      批量：一次拖入多个 zip（或含多个 zip 的文件夹）会逐块排队检查并列出汇总，每块单独出报告，单批最多 25 块。
     </div>
     <div id="run">
       <button class="btn primary" id="go" disabled>开始检测</button>
@@ -142,6 +160,20 @@ footer{color:var(--dim);font-size:11.5px;padding:24px 4px 0;text-align:center}
     <div class="tops" id="tops"></div>
   </div>
 
+  <div class="card" id="batch" style="display:none">
+    <div class="vd">
+      <div><div class="v" id="btext">批量检测</div><div class="sub" id="bsub" style="color:#69746f;font-size:12.5px"></div></div>
+      <span class="sp" id="bspin"></span>
+    </div>
+    <div class="btwrap">
+      <table class="bt">
+        <colgroup><col style="width:30px"><col><col><col style="width:44px"><col style="width:48px"><col style="width:44px"><col style="width:56px"><col style="width:58px"></colgroup>
+        <thead><tr><th>#</th><th>包名</th><th>结论</th><th class="r">FAIL</th><th class="r">WARN</th><th class="r">盲区</th><th class="r">耗时</th><th></th></tr></thead>
+        <tbody id="bbody"></tbody>
+      </table>
+    </div>
+  </div>
+
   <footer>
     报告是单个 HTML 文件，可直接归档或转发；本页面只在本机运行，数据不出本机。
   </footer>
@@ -149,9 +181,54 @@ footer{color:var(--dim);font-size:11.5px;padding:24px 4px 0;text-align:center}
 <script>
 var PROFILES = __PROFILES__;
 var state = [];   // [{file, path}]
+var MAX_BATCH = 25;   // 检测台只保留最近 30 次运行产物：整批都要留在窗口内
+var batchBusy = false;
 
 function fmt(n){ return n < 1024 ? n + ' B' : (n/1024 < 1024 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(1) + ' MB'); }
 function base(p){ return p.split('/').pop(); }
+
+function zipItems(){ return state.filter(function(it){ return /\.zip$/i.test(it.path); }); }
+
+// single = 原单板流程（散文件整套数据 / 单个 zip）
+// batch  = 全是 zip 且 ≥2 个：逐块顺序 POST，每块一份独立报告
+// blocked = 不合规组合，不放行
+function computeMode(){
+  var zips = zipItems().length, n = state.length;
+  if (zips >= 2){
+    if (zips !== n){
+      return {blocked: true, batch: false,
+              html: '批量模式只收 zip：现在有 ' + zips + ' 个 zip，还混着 ' + (n - zips) +
+                    ' 个其他文件。请移除其他文件，只留 zip（每块板一个 zip）。'};
+    }
+    if (zips > MAX_BATCH){
+      return {blocked: true, batch: false,
+              html: '单批最多 <b>' + MAX_BATCH + ' 块</b>（检测台只保留最近 30 次运行产物）：现在有 ' +
+                    zips + ' 个 zip，请分批拖入。'};
+    }
+    return {blocked: false, batch: true,
+            html: '批量模式：将按顺序逐块检查这 <b>' + zips + ' 个 zip</b>，每块单独出报告；' +
+                  '项目名按各自 zip 文件名，下方「项目名」输入在批量模式不生效。'};
+  }
+  if (zips === 1 && n > 1){
+    return {blocked: true, batch: false,
+            html: '检测台一次只查<b>一块板</b>：zip 请单独上传，不要和其他文件混在一起（其他文件会干扰解包）。' +
+                  '多块板请一次拖入多个 zip（自动排队），或用命令行 <code>python run.py --many &lt;目录&gt;</code>。'};
+  }
+  return {blocked: false, batch: false, html: ''};
+}
+
+function refreshMode(){
+  var m = computeMode();
+  var box = document.getElementById('mh');
+  box.innerHTML = m.html;
+  box.className = 'mhint' + (m.html && !m.blocked ? ' batch' : '');
+  box.style.display = m.html ? 'block' : 'none';
+  var nm = document.getElementById('name');
+  nm.disabled = m.batch;
+  nm.title = m.batch ? '批量模式按每个 zip 的文件名命名，这里不生效' : '';
+  document.getElementById('lname').textContent = m.batch ? '项目名（批量按文件名）' : '项目名（可选）';
+  return m;
+}
 
 function render(){
   var box = document.getElementById('list');
@@ -161,31 +238,15 @@ function render(){
     d.innerHTML = '<span class="p"></span><span class="s"></span><span class="x">移除</span>';
     d.querySelector('.p').textContent = it.path;
     d.querySelector('.s').textContent = fmt(it.file.size);
-    d.querySelector('.x').onclick = function(){ state.splice(i,1); render(); };
+    d.querySelector('.x').onclick = function(){ if (batchBusy) return; state.splice(i,1); render(); };
     box.appendChild(d);
   });
-  document.getElementById('go').disabled = state.length === 0 || checkMix();
-}
-
-// 一次只查一块板：多个 zip 或 zip 混着别的文件时不放行，并指到命令行的 --many
-function checkMix(){
-  var box = document.getElementById('mh');
-  var zips = state.filter(function(it){ return /\.zip$/i.test(it.path); }).length;
-  var html = '';
-  if (zips >= 2){
-    html = '检测台一次只查<b>一块板</b>：现在有 ' + zips + ' 个 zip，混在一起不会逐块检查。' +
-           '请只留一个 zip；多块板批量查用命令行 <code>python run.py --many &lt;目录&gt;</code>' +
-           '（每块板单独出报告，另汇总 batch.csv / batch.md）。';
-  } else if (zips === 1 && state.length > 1){
-    html = '检测台一次只查<b>一块板</b>：zip 请单独上传，不要和其他文件混在一起（其他文件会干扰解包）。' +
-           '多块板批量查用 <code>python run.py --many &lt;目录&gt;</code>。';
-  }
-  box.innerHTML = html;
-  box.style.display = html ? 'block' : 'none';
-  return !!html;
+  var m = refreshMode();
+  document.getElementById('go').disabled = state.length === 0 || m.blocked;
 }
 
 function addFiles(list){
+  if (batchBusy) return;
   for (var i = 0; i < list.length; i++){
     var f = list[i];
     var p = f.webkitRelativePath || f.name;
@@ -222,6 +283,7 @@ var drop = document.getElementById('drop');
   drop.addEventListener(e, function(ev){ ev.preventDefault(); drop.classList.remove('over'); });
 });
 drop.addEventListener('drop', function(ev){
+  if (batchBusy) return;
   var items = ev.dataTransfer.items;
   if (items && items.length && items[0].webkitGetAsEntry){
     var ents = [];
@@ -261,12 +323,19 @@ function msg(t, err){
 }
 
 document.getElementById('go').onclick = function(){
-  if (checkMix()) return;
+  var m = refreshMode();
+  if (m.blocked) return;
+  if (m.batch) runBatch(zipItems());
+  else runSingle();
+};
+
+function runSingle(){
   var go = document.getElementById('go');
   go.disabled = true;
   document.getElementById('spin').classList.add('on');
-  msg('正在检测…');
   document.getElementById('res').style.display = 'none';
+  document.getElementById('batch').style.display = 'none';
+  msg('正在检测…');
 
   var fd = new FormData();
   state.forEach(function(it){ fd.append('files', it.file, base(it.path)); });
@@ -295,7 +364,136 @@ document.getElementById('go').onclick = function(){
         msg('请求失败：' + e, true);
       }
     });
-};
+}
+
+function runBatch(items){
+  var go = document.getElementById('go');
+  batchBusy = true;
+  go.disabled = true;
+  document.getElementById('spin').classList.add('on');
+  document.getElementById('res').style.display = 'none';
+  var box = document.getElementById('batch');
+  box.style.display = 'block';
+  var btext = document.getElementById('btext');
+  btext.textContent = '批量检测中…'; btext.className = 'v';
+  document.getElementById('bspin').classList.add('on');
+  var body = document.getElementById('bbody');
+  body.innerHTML = '';
+
+  var rows = items.map(function(it, i){
+    var tr = document.createElement('tr');
+    function td(cls){ var c = document.createElement('td'); if (cls) c.className = cls; tr.appendChild(c); return c; }
+    var c0 = td('r'); c0.textContent = String(i + 1);
+    var c1 = td('nm'); c1.textContent = it.path; c1.title = it.path;
+    var c2 = td();
+    var vd = document.createElement('div'); vd.className = 'vd2 run'; vd.textContent = '排队中';
+    var er = document.createElement('div'); er.className = 'er';
+    c2.appendChild(vd); c2.appendChild(er);
+    var cf = td('r'), cw = td('r'), cb = td('r'), cs = td('r'), co = td('r');
+    cf.textContent = cw.textContent = cb.textContent = cs.textContent = '—';
+    body.appendChild(tr);
+    return {it: it, vd: vd, er: er, fail: cf, warn: cw, blind: cb, sec: cs, op: co};
+  });
+
+  var prof = document.getElementById('prof').value;
+  var done = 0, okN = 0, failN = 0, skipped = 0;
+  var t0 = Date.now();
+
+  function setSub(){
+    document.getElementById('bsub').textContent =
+      '共 ' + items.length + ' 块，已完成 ' + done + ' 块（成功 ' + okN + '，失败 ' + failN +
+      '）；逐块顺序检查，请勿关闭本页';
+  }
+  setSub();
+
+  function finish(){
+    batchBusy = false;
+    document.getElementById('spin').classList.remove('on');
+    document.getElementById('bspin').classList.remove('on');
+    go.disabled = false;
+    var el = ((Date.now() - t0) / 1000).toFixed(1);
+    btext.textContent = '批量检测：成功 ' + okN + '，失败 ' + failN +
+                        (skipped ? '，未检测 ' + skipped : '');
+    btext.className = 'v ' + ((failN || skipped) ? (okN ? 'mid' : 'bad') : 'ok');
+    document.getElementById('bsub').textContent =
+      '总耗时 ' + el + 's；点每行右侧「报告」看该包完整报告；失败或未检测的包不影响其他包';
+    msg('批量完成：成功 ' + okN + '，失败 ' + failN +
+        (skipped ? '，未检测 ' + skipped : '') + '，用时 ' + el + 's', !!(failN || skipped));
+    box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  }
+
+  function markRow(r, ok, j, sec, why){
+    if (!ok){
+      r.vd.textContent = '检测失败';
+      r.vd.className = 'vd2 bad';
+      r.er.textContent = why || '检测失败';
+      if (sec) r.sec.textContent = sec + 's';
+      return;
+    }
+    r.vd.textContent = j.verdict;
+    r.vd.className = 'vd2 ' + (j.counts.fail ? 'bad' : (j.counts.warn ? 'mid' : 'ok'));
+    r.fail.textContent = j.counts.fail;
+    r.warn.textContent = j.counts.warn;
+    r.blind.textContent = j.blind;
+    r.sec.textContent = sec + 's';
+    var a = document.createElement('a');
+    a.className = 'go2'; a.target = '_blank'; a.rel = 'noopener';
+    a.href = '/report/' + encodeURIComponent(j.id);
+    a.textContent = '报告 →';
+    r.op.appendChild(a);
+  }
+
+  function next(i){
+    if (i >= items.length){ finish(); return; }
+    msg('批量检测中：' + (i + 1) + '/' + items.length + ' …');
+    var r = rows[i];
+    r.vd.textContent = '检测中…'; r.vd.className = 'vd2 run';
+    var t1 = Date.now();
+    var fd = new FormData();
+    fd.append('files', r.it.file, base(r.it.path));
+    fd.append('paths', JSON.stringify([r.it.path]));
+    fd.append('profile', prof);
+    fd.append('name', '');     // 批量不共用项目名：后台按 zip 文件名命名
+    fetch('/api/run', {method: 'POST', body: fd})
+      .then(function(res){ return res.json(); })
+      .then(function(j){
+        var sec = ((Date.now() - t1) / 1000).toFixed(1);
+        done++;
+        if (!j.ok){
+          failN++;
+          markRow(r, false, null, sec, j.error || '检测失败');
+        } else {
+          okN++;
+          markRow(r, true, j, sec);
+        }
+        setSub();
+        next(i + 1);
+      })
+      .catch(function(e){
+        done++; failN++;
+        var sec = ((Date.now() - t1) / 1000).toFixed(1);
+        var down = !!(e && e.name === 'TypeError');
+        markRow(r, false, null, sec, down
+          ? '连不上本地检测台（后台 app.py 可能已退出）'
+          : '请求失败：' + e);
+        // 服务不可达时后面的包必然同样失败：不逐个硬等，直接标未检测
+        if (down){
+          for (var k = i + 1; k < rows.length; k++){
+            rows[k].vd.textContent = '未检测';
+            rows[k].vd.className = 'vd2 run';
+            rows[k].er.textContent = '本地检测台未响应，已停止';
+          }
+          skipped = rows.length - i - 1;
+          setSub();
+          finish();
+        } else {
+          setSub();
+          next(i + 1);
+        }
+      });
+  }
+  next(0);
+}
 
 function show(j){
   var c = j.counts, box = document.getElementById('res');
