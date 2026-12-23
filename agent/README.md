@@ -5,7 +5,7 @@
 | 文件 | 是什么 |
 |---|---|
 | `dfmkit/mcp_server.py` | MCP 服务器（stdio JSON-RPC 2.0）：`python -m dfmkit.mcp_server`。5 个只读工具：`dfm_scan` / `dfm_recheck` / `dfm_repair_plan` / `dfm_cost` / `dfm_profiles` |
-| `skills/dfm-audit/SKILL.md` | WorkBuddy Skill：告诉 Agent **何时**用、**怎么**转述口径（盲区 ≠ DRC 漏错、成本不是报价、缺数据是"未查"、MCP 只读） |
+| `skills/dfm-audit/SKILL.md` | WorkBuddy Skill：告诉 Agent **何时**用、**怎么**转述口径（盲区 ≠ DRC 漏错、成本不是报价、缺数据是“未查”、MCP 只读） |
 | `mcp.example.json` | 挂进 MCP 客户端的配置样例（WorkBuddy 并入 `~/.workbuddy/mcp.json` 的 `mcpServers`） |
 | `providers.json` | 多模型厂商预设：3 家协议族、13 家厂商（含表单 10 家），key 走环境变量 |
 | `llm_agent.py` | 零依赖 Agent 驱动样例（urllib）：任意厂商 → 5 个 MCP 只读工具，换厂商只换配置 |
@@ -54,7 +54,7 @@ python agent/verify_vendors.py        # 有 key 的逐家实测 → 覆写 agent
 `DFM_MODEL_<ID>`（如 `DFM_MODEL_ANTHROPIC=claude-sonnet-4-5` 或 `DFM_MODEL_DEEPSEEK=deepseek-chat`）、
 `DFM_BASE_URL_<ID>`（走代理/网关）、`DFM_KEY_<ID>`（单独给某家 key）。
 
-**验证记录**（表单写"以提交作品时的验证记录为准"）：
+**验证记录**（表单写“以提交作品时的验证记录为准”）：
 - 协议层（CI 必跑）：`tests/run_agent_vendors.py` 本地 mock 三家协议的真实回包形状，同一任务
   「模型调 `dfm_scan` → MCP 真跑 case3 → 工具结果回传 → 模型引用数字」两轮闭环，13 家预设全过；
 - 真实 API：`python agent/verify_vendors.py` 按环境变量里有的 key 逐家实测并写 `VERIFY.md`；
@@ -62,8 +62,8 @@ python agent/verify_vendors.py        # 有 key 的逐家实测 → 覆写 agent
 
 ## 边界
 
-- **只读**：服务器里没有"写工程"的工具。写回只走命令行 `run.py --project 板.eprj3 --fix`
+- **只读**：服务器里没有“写工程”的工具。写回只走命令行 `run.py --project 板.eprj3 --fix`
   （改在副本、快照可逐字节回滚、改完必复核、判回归按图元 id 归因撤回）——写回是有状态、
   要人盯着的操作，接口边界本身就是护栏。
 - **口径**：结果里的 `coverage.drc_covered` / `drc_blind` 是两个数；`notes` 与 `*_scope`
-  写明缺什么数据没查；`/cost` 明标"不是报价"。
+  写明缺什么数据没查；`/cost` 明标“不是报价”。
